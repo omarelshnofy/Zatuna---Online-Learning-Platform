@@ -547,6 +547,8 @@
                 <a href="#" id="forgotPassword" class="authLink">Forgot password?</a>
             </div>
 
+            <button type="submit" class="btn primary big fullWidth" style="margin-top:8px">Sign In →</button>
+
             <div class="authDivider"><span>or quick demo login (Password: 1234)</span></div>
 
             <div class="demoAccounts">
@@ -587,8 +589,16 @@
             </label>
 
             <label class="inputField">
+                <span>Account Type</span>
+                <select id="signupRole" required>
+                    <option value="Student">🎓 Student</option>
+                    <option value="Instructor">👨‍🏫 Instructor</option>
+                </select>
+            </label>
+
+            <label class="inputField">
                 <span>Password</span>
-                <input type="password" id="signupPassword" placeholder="At least 6 characters" required minlength="6">
+                <input type="password" id="signupPassword" placeholder="At least 4 characters" required minlength="4">
             </label>
 
             <button type="submit" class="btn primary big fullWidth">Create Account →</button>

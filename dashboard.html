@@ -86,6 +86,18 @@
     </div>
   </dialog>
 
+  <!-- REUSABLE FORM DIALOG -->
+  <dialog id="formDialog" class="confirm-dialog" style="width:min(480px,calc(100% - 32px))">
+    <h3 id="formTitle" style="margin-bottom:14px">Form</h3>
+    <form id="dynamicForm" style="display:grid;gap:12px">
+      <div id="formFields" style="display:grid;gap:12px"></div>
+      <div class="confirm-btns" style="margin-top:8px">
+        <button type="button" class="btn ghost" id="formCancel">Cancel</button>
+        <button type="submit" class="action-btn primary-action" style="padding:8px 18px;font-size:12px">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="courses.js"></script>
   <script src="dashboard.js"></script>
 </body>

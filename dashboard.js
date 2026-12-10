@@ -1,25 +1,15 @@
 /* =================================
-   ZATUNA DASHBOARD - dashboard.js
+   ZATUNA DASHBOARD - dashboard.js (Connected to PHP + MySQL)
    ================================= */
-(function () {
-
-  /* ── AUTH GUARD ── */
-  const stored = localStorage.getItem('edugreen-user');
-  const currentUser = stored ? JSON.parse(stored) : null;
-  if (!currentUser) { window.location.href = 'index.html'; return; }
-
-  /* ── HELPERS ── */
+(async function () {
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   let toastTimer;
 
-  function toast(msg, dur = 3000) {
-    const t = $('#toast');
-    if (!t) return;
-    clearTimeout(toastTimer);
-    t.textContent = msg;
-    t.classList.add('show');
-    toastTimer = setTimeout(() => t.classList.remove('show'), dur);
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
   }
 
   function initials(name) {
@@ -33,161 +23,60 @@
     return el;
   }
 
-  /* ── MOCK DATA ── */
-  const DATA = {
-    student: {
-      enrolledCourses: [
-        {
-          id: 'fc01', title: 'Single Variable Calculus (MIT 18.01)', instructor: 'Prof. David Jerison',
-          category: 'Mathematics', level: 'Intermediate', totalLessons: 39, completedLessons: 26,
-          lastLesson: 'Lecture 18: Definite Integrals', status: 'In Progress',
-          image: 'images/courses/free-01.svg', videoUrl: 'https://www.youtube.com/watch?v=jbIQW0gkgxo'
-        },
-        {
-          id: 'fc02', title: 'Multivariable Calculus (MIT 18.02)', instructor: 'Prof. Denis Auroux',
-          category: 'Mathematics', level: 'Advanced', totalLessons: 35, completedLessons: 35,
-          lastLesson: 'Lecture 35: Final Review', status: 'Completed',
-          image: 'images/courses/free-02.svg', videoUrl: 'https://www.youtube.com/watch?v=PxCxlsl_YwY'
-        },
-        {
-          id: 'fc03', title: 'Differential Equations (MIT 18.03)', instructor: 'Prof. Arthur Mattuck',
-          category: 'Mathematics', level: 'Advanced', totalLessons: 33, completedLessons: 0,
-          lastLesson: 'Not started', status: 'Not Started',
-          image: 'images/courses/free-03.svg', videoUrl: 'https://www.youtube.com/watch?v=76WdBlGpxVw'
-        },
-        {
-          id: 'fc04', title: 'Linear Algebra (MIT 18.06)', instructor: 'Prof. Gilbert Strang',
-          category: 'Mathematics', level: 'Intermediate', totalLessons: 34, completedLessons: 12,
-          lastLesson: 'Lecture 12: Matrix Spaces', status: 'In Progress',
-          image: 'images/courses/free-04.svg', videoUrl: 'https://www.youtube.com/watch?v=ZK3O402wf1c'
-        },
-        {
-          id: 'pc01', title: 'Python for Data Science', instructor: 'Dr. Amanda Foster',
-          category: 'Programming', level: 'Beginner', totalLessons: 28, completedLessons: 28,
-          lastLesson: 'Lecture 28: Capstone Project', status: 'Completed',
-          image: 'images/courses/paid-01.svg', videoUrl: '#'
-        },
-        {
-          id: 'fc05', title: 'Machine Learning Fundamentals', instructor: 'Dr. Emily Chen',
-          category: 'AI & Machine Learning', level: 'Intermediate', totalLessons: 30, completedLessons: 8,
-          lastLesson: 'Lecture 8: Gradient Descent', status: 'In Progress',
-          image: 'images/courses/free-05.svg', videoUrl: '#'
-        }
-      ],
-      upcomingTasks: [
-        { id: 1, title: 'Problem Set 3 – Integration', course: 'MIT 18.01', due: '2026-10-12', type: 'assignment', urgency: 'soon' },
-        { id: 2, title: 'Midterm Quiz', course: 'MIT 18.06', due: '2026-10-09', type: 'quiz', urgency: 'overdue' },
-        { id: 3, title: 'Lab Report – Gradient Descent', course: 'ML Fundamentals', due: '2026-10-18', type: 'assignment', urgency: 'upcoming' },
-        { id: 4, title: 'Final Exam', course: 'Python for Data Science', due: '2026-10-25', type: 'exam', urgency: 'upcoming' },
-        { id: 5, title: 'ODE Essay Submission', course: 'MIT 18.03', due: '2026-10-11', type: 'assignment', urgency: 'soon' }
-      ],
-      achievements: [
-        { icon: '🏆', name: 'Fast Learner', desc: 'Completed a course in under 2 weeks' },
-        { icon: '🔥', name: '7-Day Streak', desc: 'Studied every day for 7 consecutive days' },
-        { icon: '🎓', name: 'Math Champion', desc: 'Scored 100% in Multivariable Calculus' }
-      ],
-      weeklyActivity: [4, 2, 6, 5, 3, 7, 5] // Mon–Sun hours
-    },
+  window.toast = function (msg, dur = 3000) {
+    const t = $('#toast');
+    if (!t) return;
+    clearTimeout(toastTimer);
+    t.textContent = msg;
+    t.classList.add('show');
+    toastTimer = setTimeout(() => t.classList.remove('show'), dur);
+  };
 
-    instructor: {
-      courses: [
-        {
-          id: 'ic01', title: 'Linear Algebra (MIT 18.06)', status: 'Published',
-          students: 1482, completionRate: 68, lastUpdated: '2026-10-08', category: 'Mathematics',
-          image: 'images/courses/free-04.svg'
-        },
-        {
-          id: 'ic02', title: 'Advanced Calculus Bootcamp', status: 'Published',
-          students: 934, completionRate: 55, lastUpdated: '2026-09-22', category: 'Mathematics',
-          image: 'images/courses/free-02.svg'
-        },
-        {
-          id: 'ic03', title: 'Intro to Topology', status: 'Draft',
-          students: 0, completionRate: 0, lastUpdated: '2026-10-01', category: 'Mathematics',
-          image: 'images/courses/free-06.svg'
-        },
-        {
-          id: 'ic04', title: 'Real Analysis Deep Dive', status: 'Archived',
-          students: 341, completionRate: 82, lastUpdated: '2025-12-15', category: 'Mathematics',
-          image: 'images/courses/free-07.svg'
-        }
-      ],
-      students: [
-        { name: 'Alice Johnson', email: 'alice@example.com', course: 'Linear Algebra', progress: 88, lastActive: '2026-10-10', status: 'Active' },
-        { name: 'Bob Chen', email: 'bob@example.com', course: 'Linear Algebra', progress: 45, lastActive: '2026-10-09', status: 'Active' },
-        { name: 'Carol Davis', email: 'carol@example.com', course: 'Advanced Calculus', progress: 100, lastActive: '2026-09-30', status: 'Completed' },
-        { name: 'Derek Smith', email: 'derek@example.com', course: 'Linear Algebra', progress: 12, lastActive: '2026-09-28', status: 'Inactive' },
-        { name: 'Eva Müller', email: 'eva@example.com', course: 'Advanced Calculus', progress: 67, lastActive: '2026-10-07', status: 'Active' },
-        { name: 'Frank Park', email: 'frank@example.com', course: 'Linear Algebra', progress: 95, lastActive: '2026-10-10', status: 'Active' }
-      ],
-      pendingSubmissions: [
-        { student: 'Alice Johnson', course: 'Linear Algebra', title: 'Problem Set 5', submitted: '2026-10-09', type: 'Assignment' },
-        { student: 'Bob Chen', course: 'Linear Algebra', title: 'Quiz 3', submitted: '2026-10-10', type: 'Quiz' },
-        { student: 'Eva Müller', course: 'Advanced Calculus', title: 'Midterm Essay', submitted: '2026-10-08', type: 'Assignment' }
-      ],
-      weeklyEnrollments: [12, 8, 19, 24, 16, 31, 22]
-    },
-
-    manager: {
-      stats: {
-        totalStudents: 12450,
-        totalInstructors: 48,
-        totalCourses: 24,
-        totalEnrollments: 38700,
-        activeToday: 1283,
-        completionRate: 72
-      },
-      users: [
-        { name: 'Alice Johnson', email: 'alice@example.com', role: 'Student', status: 'Active', lastActive: '2026-10-10', courses: 4 },
-        { name: 'Prof. Gilbert Strang', email: 'gstrang@mit.edu', role: 'Instructor', status: 'Active', lastActive: '2026-10-09', courses: 1 },
-        { name: 'Dr. Emily Chen', email: 'emily@example.com', role: 'Instructor', status: 'Active', lastActive: '2026-10-08', courses: 2 },
-        { name: 'Bob Chen', email: 'bob@example.com', role: 'Student', status: 'Inactive', lastActive: '2026-09-28', courses: 2 },
-        { name: 'Carol Davis', email: 'carol@example.com', role: 'Student', status: 'Active', lastActive: '2026-09-30', courses: 3 },
-        { name: 'Manager User', email: 'manager@zatuna.com', role: 'Manager', status: 'Active', lastActive: '2026-10-10', courses: 0 },
-        { name: 'Frank Park', email: 'frank@example.com', role: 'Student', status: 'Active', lastActive: '2026-10-10', courses: 5 },
-        { name: 'Dr. Amanda Foster', email: 'amanda@example.com', role: 'Instructor', status: 'Suspended', lastActive: '2026-09-01', courses: 1 }
-      ],
-      pendingCourses: [
-        { title: 'Advanced Python Patterns', instructor: 'Dr. Lee', submitted: '2026-10-09', category: 'Programming', lessons: 22 },
-        { title: 'Quantum Computing Intro', instructor: 'Prof. Patel', submitted: '2026-10-07', category: 'Physics', lessons: 18 },
-        { title: 'Financial Mathematics', instructor: 'Dr. Rodriguez', submitted: '2026-10-06', category: 'Mathematics', lessons: 30 }
-      ],
-      auditLogs: [
-        { action: 'Course Approved', detail: '"Linear Algebra" approved by manager@zatuna.com', time: '2026-10-10 14:32' },
-        { action: 'User Suspended', detail: 'amanda@example.com suspended for ToS violation', time: '2026-10-10 12:15' },
-        { action: 'New Enrollment', detail: '48 new students enrolled across 6 courses', time: '2026-10-10 09:00' },
-        { action: 'Course Published', detail: '"Advanced Calculus Bootcamp" went live', time: '2026-10-09 17:45' },
-        { action: 'Password Reset', detail: 'Mass password reset triggered by admin', time: '2026-10-09 11:20' },
-        { action: 'Category Added', detail: 'New category "Quantum Computing" added', time: '2026-10-08 16:00' },
-        { action: 'Report Generated', detail: 'Monthly Analytics Report for September 2026', time: '2026-10-08 09:30' },
-        { action: 'Announcement Sent', detail: 'Platform-wide announcement to all 12,450 users', time: '2026-10-07 10:00' },
-        { action: 'Course Rejected', detail: '"Intro to Astrology" rejected – policy violation', time: '2026-10-06 15:55' },
-        { action: 'Settings Updated', detail: 'Platform fee structure updated by manager', time: '2026-10-05 11:10' }
-      ],
-      weeklyEnrollments: [180, 210, 260, 310, 275, 380, 290]
+  async function apiFetch(url, options = {}) {
+    const res = await fetch(url, {
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      ...options
+    });
+    const data = await res.json().catch(() => null);
+    if (!data) throw new Error('Invalid server response.');
+    if (!res.ok || data.ok === false) {
+      if (res.status === 401) {
+        localStorage.removeItem('edugreen-user');
+        window.location.href = 'index.html';
+      }
+      throw new Error(data.error || 'Request failed.');
     }
-  };
+    return data;
+  }
 
-  /* ── NOTIFICATIONS DATA ── */
-  const NOTIFS = {
-    Student: [
-      { text: 'You have an overdue quiz in MIT 18.06!', time: '2h ago', read: false },
-      { text: 'New assignment posted in ML Fundamentals', time: '5h ago', read: false },
-      { text: 'Certificate earned for Python for Data Science 🎓', time: '1d ago', read: true }
-    ],
-    Instructor: [
-      { text: '3 new submissions waiting to be graded', time: '1h ago', read: false },
-      { text: 'Your course "Intro to Topology" is pending review', time: '3h ago', read: false },
-      { text: '24 new students enrolled in Linear Algebra today', time: '1d ago', read: true }
-    ],
-    Manager: [
-      { text: '3 courses pending your approval', time: '30m ago', read: false },
-      { text: 'Monthly analytics report is ready', time: '2h ago', read: false },
-      { text: 'Platform hit 12,450 active students! 🎉', time: '1d ago', read: true }
-    ]
-  };
+  /* ── SERVER AUTH GUARD ── */
+  if (window.location.protocol === 'file:') {
+    alert('Please open Zatuna through XAMPP (http://localhost/Zatuna/dashboard.html) so PHP & MySQL can run.');
+    return;
+  }
 
-  /* ── SIDEBAR NAVIGATION CONFIG ── */
+  let currentUser = null;
+  try {
+    const me = await apiFetch('api/auth.php?action=me', { method: 'GET' });
+    currentUser = me.user;
+  } catch (err) {
+    toast('⚠️ ' + err.message);
+    return;
+  }
+
+  if (!currentUser) {
+    localStorage.removeItem('edugreen-user');
+    window.location.href = 'index.html';
+    return;
+  }
+  localStorage.setItem('edugreen-user', JSON.stringify(currentUser));
+
+  /* ── DASHBOARD STATE ── */
+  let roleData = {};
+  let activeSection = 'overview';
+  let activeFilter = 'all';
+
   const NAV = {
     Student: [
       { id: 'overview', icon: '🏠', label: 'Overview' },
@@ -196,7 +85,6 @@
       { id: 'tasks', icon: '📋', label: 'Assignments & Tasks' },
       { id: 'quizzes', icon: '📝', label: 'Quizzes & Exams' },
       { id: 'certificates', icon: '🎓', label: 'Certificates' },
-      { id: 'messages', icon: '💬', label: 'Messages' },
       { id: 'settings', icon: '⚙️', label: 'Settings' }
     ],
     Instructor: [
@@ -205,7 +93,6 @@
       { id: 'students', icon: '👨‍🎓', label: 'Students' },
       { id: 'grading', icon: '✅', label: 'Assignments & Grading' },
       { id: 'analytics', icon: '📊', label: 'Analytics' },
-      { id: 'announcements', icon: '📢', label: 'Announcements' },
       { id: 'settings', icon: '⚙️', label: 'Settings' }
     ],
     Manager: [
@@ -213,44 +100,70 @@
       { id: 'users', icon: '👥', label: 'User Management' },
       { id: 'courses-mgmt', icon: '📚', label: 'Course Management' },
       { id: 'approvals', icon: '✅', label: 'Course Approvals' },
+      { id: 'categories', icon: '🏷️', label: 'Categories' },
       { id: 'analytics', icon: '📊', label: 'Analytics & Reports' },
-      { id: 'audit', icon: '🔍', label: 'Audit Logs' },
-      { id: 'announcements', icon: '📢', label: 'Announcements' },
       { id: 'settings', icon: '⚙️', label: 'Platform Settings' }
     ]
   };
 
-  /* ── STATE ── */
-  let activeSection = 'overview';
-  let activeFilter = 'all';
-  let notifications = [...(NOTIFS[currentUser.role] || [])];
+  let notifications = [];
 
-  /* ── INIT SIDEBAR ── */
+  function buildNotifications() {
+    if (currentUser.role === 'Student') {
+      const pending = (roleData.assessments || []).filter(a => !a.submission_id).length;
+      notifications = [
+        { text: `You are enrolled in ${(roleData.enrolledCourses || []).length} courses.`, time: 'Live DB', read: false },
+        { text: `You have ${pending} pending assignment(s)/quiz(zes).`, time: 'Live DB', read: false },
+        { text: `You have ${(roleData.certificates || []).length} earned certificate(s).`, time: 'Live DB', read: true }
+      ];
+    } else if (currentUser.role === 'Instructor') {
+      const pendingSubs = (roleData.submissions || []).filter(s => s.status === 'Pending').length;
+      notifications = [
+        { text: `${pendingSubs} submission(s) waiting to be graded.`, time: 'Live DB', read: false },
+        { text: `Managing ${(roleData.courses || []).length} course(s).`, time: 'Live DB', read: true }
+      ];
+    } else {
+      const pendingCourses = (roleData.pendingCourses || []).length;
+      notifications = [
+        { text: `${pendingCourses} course(s) awaiting approval.`, time: 'Live DB', read: false },
+        { text: `${roleData.stats?.totalStudents ?? 0} total students registered.`, time: 'Live DB', read: true }
+      ];
+    }
+    updateNotifBadge();
+  }
+
+  async function loadRoleData() {
+    const endpoint = currentUser.role === 'Student'
+      ? 'api/student.php?action=dashboard'
+      : currentUser.role === 'Instructor'
+        ? 'api/instructor.php?action=dashboard'
+        : 'api/manager.php?action=dashboard';
+
+    roleData = await apiFetch(endpoint, { method: 'GET' });
+    buildNotifications();
+  }
+
+  /* ── SIDEBAR & TOPBAR ── */
   function renderSidebar() {
     const nav = $('#sidebarNav');
     const items = NAV[currentUser.role] || [];
     nav.innerHTML = '';
-    const lbl = mkEl('div', 'nav-section-label', 'Main Menu');
-    nav.appendChild(lbl);
+    nav.appendChild(mkEl('div', 'nav-section-label', 'Main Menu'));
     items.forEach(item => {
       const btn = mkEl('button', 'sidebar-nav-item' + (item.id === activeSection ? ' active' : ''));
-      btn.innerHTML = `<span class="nav-icon">${item.icon}</span>${item.label}`;
+      btn.innerHTML = `<span class="nav-icon">${item.icon}</span>${esc(item.label)}`;
       btn.onclick = () => navigateTo(item.id, item.label);
       nav.appendChild(btn);
     });
 
-    // Sidebar user card
-    const su = $('#sidebarUser');
-    su.innerHTML = `
+    $('#sidebarUser').innerHTML = `
       <div class="sidebar-user-avatar">${initials(currentUser.name)}</div>
       <div class="sidebar-user-info">
-        <div class="sidebar-user-name">${currentUser.name}</div>
-        <div class="sidebar-user-role">${currentUser.role}</div>
-      </div>
-    `;
+        <div class="sidebar-user-name">${esc(currentUser.name)}</div>
+        <div class="sidebar-user-role">${esc(currentUser.role)}</div>
+      </div>`;
   }
 
-  /* ── INIT TOPBAR ── */
   function renderTopbar() {
     const av = $('#topbarAvatar');
     if (av) av.textContent = initials(currentUser.name);
@@ -266,138 +179,157 @@
     }
   }
 
-  /* ── NAVIGATE ── */
   function navigateTo(id, label) {
     activeSection = id;
-    label = label || id;
+    const found = (NAV[currentUser.role] || []).find(x => x.id === id);
+    label = label || found?.label || id;
 
-    // Update sidebar active
     $$('.sidebar-nav-item').forEach(b => {
       b.classList.toggle('active', b.textContent.trim().endsWith(label));
     });
 
-    // Update topbar title
     const titleEl = $('#topbarTitle');
     if (titleEl) titleEl.textContent = label;
-
-    // Close sidebar on mobile
     closeSidebar();
 
-    // Render content
     const content = $('#dashContent');
     content.innerHTML = '';
-
     const section = mkEl('div', 'dash-section active');
     section.id = 'sec-' + id;
 
-    const renderer = RENDERERS[currentUser.role]?.[id] || RENDERERS.shared?.[id] || (() => {
-      section.innerHTML = `<div class="empty-state"><div class="empty-icon">🚧</div><h3>Coming Soon</h3><p>This section is under construction.</p></div>`;
-    });
-
-    renderer(section);
+    const renderer = RENDERERS[currentUser.role]?.[id] || RENDERERS.shared?.[id];
+    if (renderer) renderer(section);
+    else section.innerHTML = `<div class="empty-state"><div class="empty-icon">🚧</div><h3>Section unavailable</h3></div>`;
     content.appendChild(section);
+  }
+
+  async function refreshAndRender(targetSection = activeSection) {
+    await loadRoleData();
+    renderSidebar();
+    renderTopbar();
+    navigateTo(targetSection);
+  }
+
+  /* ── REUSABLE MODAL FORM ── */
+  function openFormModal(title, fieldsHtml, onSubmit) {
+    const dlg = $('#formDialog');
+    $('#formTitle').textContent = title;
+    $('#formFields').innerHTML = fieldsHtml;
+    dlg.showModal();
+    $('#formCancel').onclick = () => dlg.close();
+    $('#dynamicForm').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await onSubmit(new FormData(e.target));
+        dlg.close();
+      } catch (err) {
+        toast('❌ ' + err.message);
+      }
+    };
+  }
+
+  function fieldStyle() {
+    return 'display:block;width:100%;margin-top:5px;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--soft);color:var(--text);font-size:13px';
   }
 
   /* ═══════════════════════════════════
      SECTION RENDERERS
   ═══════════════════════════════════ */
-
   const RENDERERS = {
-
-    /* ── SHARED ── */
     shared: {
-
       settings(el) {
         el.innerHTML = `
-          <div class="section-head"><div><h2>⚙️ Settings</h2><p>Manage your account preferences</p></div></div>
+          <div class="section-head"><div><h2>⚙️ Profile & Account Settings</h2><p>Saved directly to MySQL users table</p></div></div>
           <div class="dash-panel">
-            <h3 style="margin:0 0 16px;font-size:15px">Profile Information</h3>
-            <div style="display:grid;gap:14px;max-width:480px">
+            <form id="profileForm" style="display:grid;gap:14px;max-width:480px">
               <label style="font-size:11px;font-weight:700;color:var(--muted)">Full Name
-                <input class="dash-search input" type="text" value="${currentUser.name}" style="display:block;width:100%;margin-top:5px;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--soft);color:var(--text);font-size:13px">
+                <input name="name" type="text" value="${esc(currentUser.name)}" required style="${fieldStyle()}">
               </label>
               <label style="font-size:11px;font-weight:700;color:var(--muted)">Email
-                <input class="dash-search input" type="email" value="${currentUser.email}" style="display:block;width:100%;margin-top:5px;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--soft);color:var(--text);font-size:13px">
+                <input name="email" type="email" value="${esc(currentUser.email)}" required style="${fieldStyle()}">
               </label>
               <label style="font-size:11px;font-weight:700;color:var(--muted)">Role
-                <input type="text" value="${currentUser.role}" readonly style="display:block;width:100%;margin-top:5px;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--soft);color:var(--muted);font-size:13px">
+                <input type="text" value="${esc(currentUser.role)}" readonly style="${fieldStyle()};color:var(--muted)">
               </label>
-              <button class="btn" onclick="toast('Settings saved! ✓')" style="padding:9px 20px;background:var(--green);color:white;border:0;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;width:fit-content">Save Changes</button>
-            </div>
+              <button type="submit" class="action-btn primary-action" style="padding:10px 20px;font-size:12px;width:fit-content">Save Changes</button>
+            </form>
           </div>`;
-      },
 
-      announcements(el) {
-        el.innerHTML = `
-          <div class="section-head"><div><h2>📢 Announcements</h2><p>Platform-wide messages and updates</p></div></div>
-          <div class="dash-panel">
-            ${['🎓 New AI & Machine Learning courses are now available!',
-              '🛠️ Scheduled maintenance on Oct 15 – 2am to 4am UTC.',
-              '🏆 Congratulations to all October graduates!'].map((msg, i) => `
-              <div style="padding:14px 0;border-bottom:1px solid var(--border);font-size:12px;${i === 2 ? 'border-bottom:none' : ''}">
-                <div style="font-weight:700">${msg}</div>
-                <div style="font-size:10px;color:var(--muted);margin-top:4px">${['Oct 10', 'Oct 9', 'Oct 8'][i]} · Platform Team</div>
-              </div>`).join('')}
-          </div>`;
+        el.querySelector('#profileForm').onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          try {
+            const res = await apiFetch('api/auth.php?action=update_profile', {
+              method: 'POST',
+              body: JSON.stringify({ name: fd.get('name'), email: fd.get('email') })
+            });
+            currentUser = res.user;
+            localStorage.setItem('edugreen-user', JSON.stringify(currentUser));
+            renderSidebar();
+            renderTopbar();
+            toast('Profile updated in database! ✓');
+          } catch (err) {
+            toast('❌ ' + err.message);
+          }
+        };
       }
     },
 
-    /* ════════════════
-       STUDENT ROLE
-    ════════════════ */
+    /* ════════════════ STUDENT ════════════════ */
     Student: {
-
       overview(el) {
-        const d = DATA.student;
-        const enrolled = d.enrolledCourses.length;
-        const completed = d.enrolledCourses.filter(c => c.status === 'Completed').length;
-        const totalLessons = d.enrolledCourses.reduce((a, c) => a + c.totalLessons, 0);
-        const doneLessons = d.enrolledCourses.reduce((a, c) => a + c.completedLessons, 0);
-        const hours = Math.round(doneLessons * 0.75);
+        const courses = roleData.enrolledCourses || [];
+        const assessments = roleData.assessments || [];
+        const certs = roleData.certificates || [];
+        const completed = courses.filter(c => c.status === 'Completed').length;
+        const totalLessons = courses.reduce((a, c) => a + c.totalLessons, 0);
+        const doneLessons = courses.reduce((a, c) => a + c.completedLessons, 0);
 
         el.innerHTML = `
           <div class="welcome-card">
             <div>
-              <div class="welcome-greeting">Welcome back, ${currentUser.name.split(' ')[0]}! 👋</div>
-              <div class="welcome-msg">Keep up the great work! You've completed ${doneLessons} of ${totalLessons} lessons. Every step counts on your learning journey.</div>
+              <div class="welcome-greeting">Welcome back, ${esc(currentUser.first_name || currentUser.name)}! 👋</div>
+              <div class="welcome-msg">You've completed ${doneLessons} of ${totalLessons} lessons across ${courses.length} enrolled courses.</div>
             </div>
             <div class="welcome-stats">
-              <div class="welcome-stat"><div class="welcome-stat-val">${enrolled}</div><div class="welcome-stat-lbl">Enrolled</div></div>
-              <div class="welcome-stat"><div class="welcome-stat-val">${hours}h</div><div class="welcome-stat-lbl">Hours Learned</div></div>
+              <div class="welcome-stat"><div class="welcome-stat-val">${courses.length}</div><div class="welcome-stat-lbl">Enrolled</div></div>
               <div class="welcome-stat"><div class="welcome-stat-val">${completed}</div><div class="welcome-stat-lbl">Completed</div></div>
+              <div class="welcome-stat"><div class="welcome-stat-val">${certs.length}</div><div class="welcome-stat-lbl">Certificates</div></div>
             </div>
           </div>
 
           <div class="stat-grid">
             ${[
-              { icon: '📚', val: enrolled, label: 'Enrolled Courses', change: '+2 this month', dir: 'up' },
-              { icon: '✅', val: completed, label: 'Completed', change: '+1 this month', dir: 'up' },
-              { icon: '⏱️', val: hours + 'h', label: 'Learning Hours', change: '+8h this week', dir: 'up' },
-              { icon: '📖', val: doneLessons + '/' + totalLessons, label: 'Lessons Done', change: 'Keep going!', dir: 'up' }
+              { icon: '📚', val: courses.length, label: 'Enrolled Courses' },
+              { icon: '✅', val: completed, label: 'Completed Courses' },
+              { icon: '📖', val: `${doneLessons}/${totalLessons}`, label: 'Lessons Completed' },
+              { icon: '🎓', val: certs.length, label: 'Certificates Earned' }
             ].map(s => `
               <div class="stat-card">
                 <div class="stat-card-icon">${s.icon}</div>
                 <div class="stat-card-value">${s.val}</div>
                 <div class="stat-card-label">${s.label}</div>
-                <div class="stat-card-change ${s.dir}">${s.change}</div>
               </div>`).join('')}
           </div>
 
-          <div class="section-head"><div><h2>Continue Learning</h2><p>Pick up where you left off</p></div></div>
+          <div class="section-head"><div><h2>My Enrolled Courses</h2><p>Mark lessons complete to unlock certificates</p></div></div>
           <div class="course-grid-dash">
-            ${d.enrolledCourses.filter(c => c.status === 'In Progress').slice(0, 3).map(c => courseCard(c)).join('')}
+            ${courses.length ? courses.slice(0, 3).map(courseCard).join('') : `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">📚</div><h3>No enrolled courses yet</h3><p>Enroll in courses from the homepage!</p></div>`}
           </div>
 
-          <div class="section-head" style="margin-top:28px"><div><h2>📋 Upcoming Tasks</h2></div></div>
-          <div class="task-list">${d.upcomingTasks.slice(0, 3).map(taskItem).join('')}</div>`;
+          <div class="section-head" style="margin-top:28px"><div><h2>📋 Assessments & Deadlines</h2></div></div>
+          <div class="task-list">${assessments.length ? assessments.slice(0, 4).map(assessmentItem).join('') : `<div class="empty-state"><p>No upcoming assessments.</p></div>`}</div>`;
 
-        bindCourseCards(el);
+        bindStudentActions(el);
       },
 
       'my-courses'(el) {
-        const d = DATA.student;
+        const courses = roleData.enrolledCourses || [];
         el.innerHTML = `
-          <div class="section-head"><div><h2>📚 My Courses</h2><p>All your enrolled courses</p></div></div>
+          <div class="section-head">
+            <div><h2>📚 My Courses</h2><p>All courses enrolled in your MySQL account</p></div>
+            <a href="index.html#courses" class="action-btn primary-action" style="text-decoration:none">+ Browse More</a>
+          </div>
           <div class="filter-tabs" id="courseFilters">
             ${['all', 'in-progress', 'completed', 'not-started'].map(f =>
               `<button class="filter-tab${activeFilter === f ? ' active' : ''}" data-filter="${f}">${
@@ -407,18 +339,15 @@
           <div class="course-grid-dash" id="courseGrid"></div>`;
 
         const grid = el.querySelector('#courseGrid');
-
         function applyFilter(f) {
           activeFilter = f;
           el.querySelectorAll('.filter-tab').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
-          let filtered = d.enrolledCourses;
-          if (f === 'in-progress') filtered = filtered.filter(c => c.status === 'In Progress');
-          else if (f === 'completed') filtered = filtered.filter(c => c.status === 'Completed');
-          else if (f === 'not-started') filtered = filtered.filter(c => c.status === 'Not Started');
-          grid.innerHTML = filtered.length
-            ? filtered.map(c => courseCard(c)).join('')
-            : `<div class="empty-state"><div class="empty-icon">📭</div><h3>No courses here</h3><p>Try a different filter</p></div>`;
-          bindCourseCards(el);
+          let list = courses;
+          if (f === 'in-progress') list = list.filter(c => c.status === 'In Progress');
+          else if (f === 'completed') list = list.filter(c => c.status === 'Completed');
+          else if (f === 'not-started') list = list.filter(c => c.status === 'Not Started');
+          grid.innerHTML = list.length ? list.map(courseCard).join('') : `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">📭</div><h3>No courses match this filter</h3></div>`;
+          bindStudentActions(el);
         }
 
         el.querySelectorAll('.filter-tab').forEach(b => b.onclick = () => applyFilter(b.dataset.filter));
@@ -426,202 +355,150 @@
       },
 
       progress(el) {
-        const d = DATA.student;
-        const totalLessons = d.enrolledCourses.reduce((a, c) => a + c.totalLessons, 0);
-        const doneLessons = d.enrolledCourses.reduce((a, c) => a + c.completedLessons, 0);
-        const pct = Math.round(doneLessons / totalLessons * 100);
-        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-        const maxH = Math.max(...d.weeklyActivity);
+        const courses = roleData.enrolledCourses || [];
+        const totalLessons = courses.reduce((a, c) => a + c.totalLessons, 0);
+        const doneLessons = courses.reduce((a, c) => a + c.completedLessons, 0);
+        const pct = totalLessons ? Math.round((doneLessons / totalLessons) * 100) : 0;
+        const graded = (roleData.assessments || []).filter(a => a.score !== null);
+        const avgScore = graded.length ? Math.round(graded.reduce((a, b) => a + b.score, 0) / graded.length) : 0;
 
         el.innerHTML = `
-          <div class="section-head"><div><h2>📈 Learning Progress</h2><p>Your comprehensive learning statistics</p></div></div>
-
+          <div class="section-head"><div><h2>📈 Learning Progress</h2><p>Calculated live from your enrollments and grades</p></div></div>
           <div class="stat-grid">
             ${[
               { icon: '🎯', val: pct + '%', label: 'Overall Progress' },
-              { icon: '📚', val: d.enrolledCourses.length, label: 'Enrolled Courses' },
-              { icon: '✅', val: d.enrolledCourses.filter(c => c.status === 'Completed').length, label: 'Completed' },
-              { icon: '⏱️', val: Math.round(doneLessons * 0.75) + 'h', label: 'Total Hours' }
+              { icon: '📚', val: courses.length, label: 'Enrolled Courses' },
+              { icon: '✅', val: courses.filter(c => c.status === 'Completed').length, label: 'Completed' },
+              { icon: '📝', val: graded.length ? avgScore + '%' : '—', label: 'Avg Assessment Score' }
             ].map(s => `<div class="stat-card"><div class="stat-card-icon">${s.icon}</div><div class="stat-card-value">${s.val}</div><div class="stat-card-label">${s.label}</div></div>`).join('')}
           </div>
-
-          <div class="flex-row">
-            <div class="flex-col dash-panel">
-              <b style="font-size:13px">Weekly Activity (hours)</b>
-              <div class="css-chart" style="margin-top:12px">
-                ${d.weeklyActivity.map((h, i) => `
-                  <div class="chart-bar-wrap">
-                    <div class="chart-bar" data-val="${h}h" style="height:${Math.round(h / maxH * 100)}%"></div>
-                    <div class="chart-label">${days[i]}</div>
-                  </div>`).join('')}
-              </div>
-            </div>
-
-            <div class="flex-col dash-panel">
-              <b style="font-size:13px;display:block;margin-bottom:14px">Course Progress</b>
-              ${d.enrolledCourses.map(c => `
+          <div class="dash-panel">
+            <b style="font-size:13px;display:block;margin-bottom:14px">Course Progress Breakdown</b>
+            ${courses.length ? courses.map(c => {
+              const cpct = Math.round((c.completedLessons / c.totalLessons) * 100);
+              return `
                 <div style="margin-bottom:12px">
-                  <div style="font-size:11px;font-weight:700;margin-bottom:4px">${c.title}</div>
-                  <div class="progress-bar-bg">
-                    <div class="progress-bar-fill" style="width:${Math.round(c.completedLessons/c.totalLessons*100)}%"></div>
-                  </div>
-                  <div class="progress-label" style="margin-top:3px">
-                    <span>${c.completedLessons}/${c.totalLessons} lessons</span>
-                    <span>${Math.round(c.completedLessons/c.totalLessons*100)}%</span>
-                  </div>
-                </div>`).join('')}
-            </div>
-          </div>
-
-          <div class="section-head"><div><h2>🏆 Achievements</h2></div></div>
-          <div class="badge-grid">${d.achievements.map(a => `
-            <div class="achievement-badge">
-              <div class="badge-icon">${a.icon}</div>
-              <div>
-                <div class="badge-name">${a.name}</div>
-                <div class="badge-desc">${a.desc}</div>
-              </div>
-            </div>`).join('')}</div>`;
+                  <div style="font-size:11px;font-weight:700;margin-bottom:4px">${esc(c.title)}</div>
+                  <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${cpct}%"></div></div>
+                  <div class="progress-label" style="margin-top:3px"><span>${c.completedLessons}/${c.totalLessons} lessons</span><span>${cpct}%</span></div>
+                </div>`;
+            }).join('') : '<p style="font-size:12px;color:var(--muted)">No enrolled courses yet.</p>'}
+          </div>`;
       },
 
       tasks(el) {
-        const d = DATA.student;
+        const list = roleData.assessments || [];
         el.innerHTML = `
-          <div class="section-head"><div><h2>📋 Assignments & Tasks</h2><p>Your upcoming deadlines</p></div></div>
-          <div class="task-list">${d.upcomingTasks.map(taskItem).join('')}</div>`;
+          <div class="section-head"><div><h2>📋 Assignments & Tasks</h2><p>Submit assignments directly to the database</p></div></div>
+          <div class="task-list">${list.length ? list.map(assessmentItem).join('') : `<div class="empty-state"><p>No assignments found.</p></div>`}</div>`;
+        bindStudentActions(el);
       },
 
       quizzes(el) {
+        const quizzes = (roleData.assessments || []).filter(a => a.type === 'quiz' || a.type === 'exam');
         el.innerHTML = `
-          <div class="section-head"><div><h2>📝 Quizzes & Exams</h2><p>Your quiz schedule and scores</p></div></div>
+          <div class="section-head"><div><h2>📝 Quizzes & Exams</h2><p>Your quiz & exam scores from MySQL</p></div></div>
           <div class="table-wrap">
             <table class="dash-table">
-              <thead><tr><th>Quiz</th><th>Course</th><th>Date</th><th>Score</th><th>Status</th></tr></thead>
+              <thead><tr><th>Assessment</th><th>Course</th><th>Due Date</th><th>Score</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
-                ${[
-                  ['Linear Algebra Midterm', 'MIT 18.06', '2026-10-09', '–', 'Missed'],
-                  ['Python Quiz 4', 'Python for Data Science', '2026-09-20', '94%', 'Passed'],
-                  ['Calculus Quiz 3', 'MIT 18.01', '2026-09-10', '88%', 'Passed'],
-                  ['ML Concepts Check', 'ML Fundamentals', '2026-10-18', '–', 'Upcoming']
-                ].map(([quiz, course, date, score, st]) => `
+                ${quizzes.length ? quizzes.map(q => `
                   <tr>
-                    <td style="font-weight:700">${quiz}</td><td>${course}</td><td>${date}</td><td>${score}</td>
-                    <td><span class="badge ${st === 'Passed' ? 'status-completed' : st === 'Missed' ? 'status-inactive' : 'status-pending'}">${st}</span></td>
-                  </tr>`).join('')}
+                    <td style="font-weight:700">${esc(q.title)}</td>
+                    <td>${esc(q.course)}</td>
+                    <td>${esc(q.due_date || '—')}</td>
+                    <td>${q.score !== null ? `${q.score}/${q.max_score}` : '—'}</td>
+                    <td><span class="badge ${q.submission_status === 'Graded' ? 'status-completed' : q.submission_status === 'Pending' ? 'status-pending' : 'status-inactive'}">${q.submission_status || 'Not Submitted'}</span></td>
+                    <td>${!q.submission_id ? `<button class="action-btn primary-action submit-assess-btn" data-id="${q.assessment_id}" data-title="${esc(q.title)}">Submit</button>` : '✓ Submitted'}</td>
+                  </tr>`).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">No quizzes or exams yet.</td></tr>`}
               </tbody>
             </table>
           </div>`;
+        bindStudentActions(el);
       },
 
       certificates(el) {
+        const certs = roleData.certificates || [];
         el.innerHTML = `
-          <div class="section-head"><div><h2>🎓 Certificates</h2><p>Your earned certifications</p></div></div>
+          <div class="section-head"><div><h2>🎓 Certificates</h2><p>Automatically issued upon completing 100% of a course</p></div></div>
           <div class="course-grid-dash">
-            ${[
-              { title: 'Multivariable Calculus (MIT 18.02)', date: '2026-09-30', icon: '🎓' },
-              { title: 'Python for Data Science', date: '2026-09-20', icon: '🐍' }
-            ].map(c => `
+            ${certs.length ? certs.map(c => `
               <div class="dash-panel" style="display:flex;gap:14px;align-items:center">
-                <div style="font-size:36px">${c.icon}</div>
+                <div style="font-size:36px">🎓</div>
                 <div style="flex:1">
-                  <div style="font-weight:700;font-size:13px">${c.title}</div>
-                  <div style="font-size:10px;color:var(--muted);margin-top:3px">Completed: ${c.date}</div>
+                  <div style="font-weight:700;font-size:13px">${esc(c.course_title)}</div>
+                  <div style="font-size:10px;color:var(--muted);margin-top:3px">Issued: ${esc(c.issued_at)} · ID #${c.certificate_id}</div>
                 </div>
-                <button class="action-btn primary-action" onclick="toast('Certificate downloaded! 📄')">Download</button>
-              </div>`).join('')}
-            <div class="empty-state" style="padding:30px;grid-column:1/-1">
-              <div class="empty-icon">🔒</div>
-              <h3>More certificates locked</h3>
-              <p>Complete your in-progress courses to earn more certificates.</p>
-            </div>
-          </div>`;
-      },
-
-      messages(el) {
-        el.innerHTML = `
-          <div class="section-head"><div><h2>💬 Messages</h2><p>Communicate with your instructors</p></div></div>
-          <div class="dash-panel">
-            ${[
-              { from: 'Prof. Gilbert Strang', msg: 'Great work on Problem Set 4! Keep it up.', time: '2h ago' },
-              { from: 'Dr. Emily Chen', msg: 'Reminder: Lab report is due Friday.', time: '1d ago' }
-            ].map(m => `
-              <div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)">
-                <div class="user-cell-avatar">${initials(m.from)}</div>
-                <div style="flex:1">
-                  <div style="font-weight:700;font-size:12px">${m.from}</div>
-                  <div style="font-size:11px;color:var(--muted)">${m.msg}</div>
-                  <div style="font-size:9px;color:var(--muted);margin-top:3px">${m.time}</div>
-                </div>
-              </div>`).join('')}
+                <button class="action-btn primary-action" onclick="toast('Certificate #${c.certificate_id} verified! 📄')">Verified</button>
+              </div>`).join('') : `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🔒</div><h3>No certificates yet</h3><p>Complete all lessons in an enrolled course to earn a certificate.</p></div>`}
           </div>`;
       }
     },
 
-    /* ════════════════
-       INSTRUCTOR ROLE
-    ════════════════ */
+    /* ════════════════ INSTRUCTOR ════════════════ */
     Instructor: {
-
       overview(el) {
-        const d = DATA.instructor;
-        const totalStudents = d.courses.reduce((a, c) => a + c.students, 0);
-        const avgCompletion = Math.round(d.courses.filter(c => c.students > 0).reduce((a, c) => a + c.completionRate, 0) / d.courses.filter(c => c.students > 0).length);
+        const courses = roleData.courses || [];
+        const students = roleData.students || [];
+        const subs = roleData.submissions || [];
+        const pendingSubs = subs.filter(s => s.status === 'Pending');
+        const totalStudents = courses.reduce((a, c) => a + c.students, 0);
+        const activeCourses = courses.filter(c => c.students > 0);
+        const avgComp = activeCourses.length ? Math.round(activeCourses.reduce((a, c) => a + c.completionRate, 0) / activeCourses.length) : 0;
 
         el.innerHTML = `
           <div class="welcome-card">
             <div>
-              <div class="welcome-greeting">Welcome, ${currentUser.name.split(' ')[0]}! 👨‍🏫</div>
-              <div class="welcome-msg">You have ${d.pendingSubmissions.length} submissions waiting to be graded and ${d.courses.filter(c => c.status === 'Published').length} published courses.</div>
+              <div class="welcome-greeting">Welcome, ${esc(currentUser.name)}! 👨‍🏫</div>
+              <div class="welcome-msg">You own ${courses.length} course(s) with ${pendingSubs.length} pending submission(s) to grade.</div>
             </div>
             <div class="welcome-stats">
-              <div class="welcome-stat"><div class="welcome-stat-val">${d.courses.length}</div><div class="welcome-stat-lbl">Total Courses</div></div>
-              <div class="welcome-stat"><div class="welcome-stat-val">${totalStudents.toLocaleString()}</div><div class="welcome-stat-lbl">Students</div></div>
-              <div class="welcome-stat"><div class="welcome-stat-val">${avgCompletion}%</div><div class="welcome-stat-lbl">Avg Completion</div></div>
+              <div class="welcome-stat"><div class="welcome-stat-val">${courses.length}</div><div class="welcome-stat-lbl">Courses</div></div>
+              <div class="welcome-stat"><div class="welcome-stat-val">${totalStudents}</div><div class="welcome-stat-lbl">Enrollments</div></div>
+              <div class="welcome-stat"><div class="welcome-stat-val">${avgComp}%</div><div class="welcome-stat-lbl">Avg Completion</div></div>
             </div>
           </div>
 
           <div class="stat-grid">
             ${[
-              { icon: '📚', val: d.courses.length, label: 'Total Courses' },
-              { icon: '👩‍🎓', val: totalStudents.toLocaleString(), label: 'Total Students' },
-              { icon: '📊', val: avgCompletion + '%', label: 'Avg Completion' },
-              { icon: '📝', val: d.pendingSubmissions.length, label: 'Pending Grades' }
+              { icon: '📚', val: courses.length, label: 'My Courses' },
+              { icon: '👩‍🎓', val: students.length, label: 'Enrolled Students' },
+              { icon: '📊', val: avgComp + '%', label: 'Avg Completion' },
+              { icon: '📝', val: pendingSubs.length, label: 'Pending Grades' }
             ].map(s => `<div class="stat-card"><div class="stat-card-icon">${s.icon}</div><div class="stat-card-value">${s.val}</div><div class="stat-card-label">${s.label}</div></div>`).join('')}
           </div>
 
-          <div class="section-head"><div><h2>My Courses</h2></div></div>
-          <div class="table-wrap">${instrCoursesTable(d.courses)}</div>
+          <div class="section-head">
+            <div><h2>My Courses</h2></div>
+            <button class="action-btn primary-action" id="newCourseBtnOverview">+ Create Course</button>
+          </div>
+          <div class="table-wrap">${instrCoursesTable(courses)}</div>
 
           <div class="section-head" style="margin-top:24px"><div><h2>📝 Pending Submissions</h2></div></div>
-          <div class="task-list">${d.pendingSubmissions.map(s => `
-            <div class="task-item task-upcoming">
-              <div class="task-dot"></div>
-              <div class="task-info">
-                <div class="task-title">${s.title} – <span style="color:var(--muted)">${s.student}</span></div>
-                <div class="task-course">${s.course} · ${s.type}</div>
-                <div class="task-due">Submitted: ${s.submitted}</div>
-              </div>
-              <button class="action-btn primary-action" onclick="toast('Opening grading view...')">Grade</button>
-            </div>`).join('')}
-          </div>`;
+          <div class="task-list">${pendingSubs.length ? pendingSubs.map(submissionItem).join('') : `<div class="empty-state"><p>No pending submissions.</p></div>`}</div>`;
+
+        el.querySelector('#newCourseBtnOverview').onclick = openCreateCourseModal;
+        bindInstructorActions(el);
       },
 
       'my-courses'(el) {
-        const d = DATA.instructor;
+        const courses = roleData.courses || [];
         el.innerHTML = `
           <div class="section-head">
-            <div><h2>📚 My Courses</h2><p>Manage and monitor your courses</p></div>
-            <button class="action-btn primary-action" onclick="toast('Course creation wizard opening...')">+ New Course</button>
+            <div><h2>📚 My Courses</h2><p>Courses owned by your instructor account</p></div>
+            <button class="action-btn primary-action" id="newCourseBtn">+ New Course</button>
           </div>
-          <div class="table-wrap">${instrCoursesTable(d.courses)}</div>`;
+          <div class="table-wrap">${instrCoursesTable(courses)}</div>`;
+        el.querySelector('#newCourseBtn').onclick = openCreateCourseModal;
+        bindInstructorActions(el);
       },
 
       students(el) {
-        const d = DATA.instructor;
+        const students = roleData.students || [];
         el.innerHTML = `
-          <div class="section-head"><div><h2>👨‍🎓 Students</h2><p>Monitor your students' progress</p></div></div>
+          <div class="section-head"><div><h2>👨‍🎓 My Students</h2><p>Strictly scoped to students enrolled in your own courses</p></div></div>
           <div class="dash-search">
-            <input type="text" placeholder="Search students..." id="stuSearch">
+            <input type="text" placeholder="Search by student or course..." id="stuSearch">
             <select id="stuFilter">
               <option value="all">All Status</option>
               <option value="Active">Active</option>
@@ -631,138 +508,98 @@
           </div>
           <div class="table-wrap">
             <table class="dash-table">
-              <thead><tr><th>Student</th><th>Course</th><th>Progress</th><th>Last Active</th><th>Status</th><th>Actions</th></tr></thead>
-              <tbody id="stuBody">${renderStudentsRows(d.students)}</tbody>
+              <thead><tr><th>Student</th><th>Course</th><th>Progress</th><th>Enrolled</th><th>Status</th></tr></thead>
+              <tbody id="stuBody">${renderStudentsRows(students)}</tbody>
             </table>
           </div>`;
 
-        const searchInput = el.querySelector('#stuSearch');
-        const filterSelect = el.querySelector('#stuFilter');
+        const sIn = el.querySelector('#stuSearch');
+        const fSel = el.querySelector('#stuFilter');
         const tbody = el.querySelector('#stuBody');
-
         function update() {
-          const q = searchInput.value.toLowerCase();
-          const f = filterSelect.value;
-          const filtered = d.students.filter(s =>
+          const q = sIn.value.toLowerCase();
+          const f = fSel.value;
+          const list = students.filter(s =>
             (f === 'all' || s.status === f) &&
             (s.name.toLowerCase().includes(q) || s.course.toLowerCase().includes(q))
           );
-          tbody.innerHTML = renderStudentsRows(filtered);
+          tbody.innerHTML = renderStudentsRows(list);
         }
-
-        searchInput.addEventListener('input', update);
-        filterSelect.addEventListener('change', update);
+        sIn.addEventListener('input', update);
+        fSel.addEventListener('change', update);
       },
 
       grading(el) {
-        const d = DATA.instructor;
+        const subs = roleData.submissions || [];
         el.innerHTML = `
-          <div class="section-head"><div><h2>✅ Assignments & Grading</h2><p>Review and grade submissions</p></div></div>
-          <div class="task-list">${d.pendingSubmissions.map(s => `
-            <div class="task-item task-upcoming">
-              <div class="task-dot"></div>
-              <div class="task-info">
-                <div class="task-title">${s.title}</div>
-                <div class="task-course">${s.student} · ${s.course} · ${s.type}</div>
-                <div class="task-due">Submitted: ${s.submitted}</div>
-              </div>
-              <div class="action-btns">
-                <button class="action-btn primary-action" onclick="toast('Opening submission...')">Grade Now</button>
-                <button class="action-btn" onclick="toast('Feedback sent!')">Send Feedback</button>
-              </div>
-            </div>`).join('')}
-          </div>`;
+          <div class="section-head"><div><h2>✅ Assignments & Grading</h2><p>Grade submissions directly into MySQL</p></div></div>
+          <div class="task-list">${subs.length ? subs.map(submissionItem).join('') : `<div class="empty-state"><p>No submissions yet.</p></div>`}</div>`;
+        bindInstructorActions(el);
       },
 
       analytics(el) {
-        const d = DATA.instructor;
-        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-        const maxH = Math.max(...d.weeklyEnrollments);
+        const courses = roleData.courses || [];
         el.innerHTML = `
-          <div class="section-head"><div><h2>📊 Analytics</h2><p>Your teaching performance overview</p></div></div>
-          <div class="flex-row">
-            <div class="flex-col dash-panel">
-              <b style="font-size:13px;display:block;margin-bottom:14px">Weekly Enrollments</b>
-              <div class="css-chart">
-                ${d.weeklyEnrollments.map((h, i) => `
-                  <div class="chart-bar-wrap">
-                    <div class="chart-bar" data-val="${h}" style="height:${Math.round(h / maxH * 100)}%"></div>
-                    <div class="chart-label">${days[i]}</div>
-                  </div>`).join('')}
-              </div>
-            </div>
-            <div class="flex-col dash-panel">
-              <b style="font-size:13px;display:block;margin-bottom:14px">Course Completion Rates</b>
-              ${d.courses.filter(c => c.students > 0).map(c => `
-                <div style="margin-bottom:12px">
-                  <div style="font-size:11px;font-weight:700;margin-bottom:4px">${c.title}</div>
-                  <div class="progress-bar-bg">
-                    <div class="progress-bar-fill" style="width:${c.completionRate}%"></div>
-                  </div>
-                  <div class="progress-label" style="margin-top:3px">
-                    <span>${c.students.toLocaleString()} students</span>
-                    <span>${c.completionRate}%</span>
-                  </div>
-                </div>`).join('')}
-            </div>
+          <div class="section-head"><div><h2>📊 Course Analytics</h2><p>Live enrollment & completion metrics</p></div></div>
+          <div class="dash-panel">
+            <b style="font-size:13px;display:block;margin-bottom:14px">Course Completion Rates</b>
+            ${courses.length ? courses.map(c => `
+              <div style="margin-bottom:12px">
+                <div style="font-size:11px;font-weight:700;margin-bottom:4px">${esc(c.title)}</div>
+                <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${c.completionRate}%"></div></div>
+                <div class="progress-label" style="margin-top:3px"><span>${c.students} student(s)</span><span>${c.completionRate}%</span></div>
+              </div>`).join('') : '<p style="font-size:12px;color:var(--muted)">No courses yet.</p>'}
           </div>`;
       }
     },
 
-    /* ════════════════
-       MANAGER ROLE
-    ════════════════ */
+    /* ════════════════ MANAGER ════════════════ */
     Manager: {
-
       overview(el) {
-        const d = DATA.manager;
+        const st = roleData.stats || {};
+        const pending = roleData.pendingCourses || [];
         el.innerHTML = `
           <div class="welcome-card">
             <div>
               <div class="welcome-greeting">Platform Overview 👑</div>
-              <div class="welcome-msg">Welcome, ${currentUser.name}. Here's a snapshot of Zatuna's performance today.</div>
+              <div class="welcome-msg">Live metrics directly from your zatuna MySQL database.</div>
             </div>
             <div class="welcome-stats">
-              <div class="welcome-stat"><div class="welcome-stat-val">${d.stats.activeToday.toLocaleString()}</div><div class="welcome-stat-lbl">Active Today</div></div>
-              <div class="welcome-stat"><div class="welcome-stat-val">${d.stats.completionRate}%</div><div class="welcome-stat-lbl">Completion Rate</div></div>
+              <div class="welcome-stat"><div class="welcome-stat-val">${st.activeUsers ?? 0}</div><div class="welcome-stat-lbl">Active Users</div></div>
+              <div class="welcome-stat"><div class="welcome-stat-val">${st.completionRate ?? 0}%</div><div class="welcome-stat-lbl">Completion Rate</div></div>
             </div>
           </div>
 
           <div class="stat-grid">
             ${[
-              { icon: '👩‍🎓', val: d.stats.totalStudents.toLocaleString(), label: 'Total Students', change: '+124 today', dir: 'up' },
-              { icon: '👨‍🏫', val: d.stats.totalInstructors, label: 'Instructors', change: '+2 this week', dir: 'up' },
-              { icon: '📚', val: d.stats.totalCourses, label: 'Total Courses', change: '3 pending review', dir: 'up' },
-              { icon: '📋', val: d.stats.totalEnrollments.toLocaleString(), label: 'Total Enrollments', change: '+380 this week', dir: 'up' },
-              { icon: '🟢', val: d.stats.activeToday.toLocaleString(), label: 'Active Today', change: 'vs 1,150 yesterday', dir: 'up' },
-              { icon: '🎯', val: d.stats.completionRate + '%', label: 'Completion Rate', change: '+3% vs last month', dir: 'up' }
-            ].map(s => `
-              <div class="stat-card">
-                <div class="stat-card-icon">${s.icon}</div>
-                <div class="stat-card-value">${s.val}</div>
-                <div class="stat-card-label">${s.label}</div>
-                <div class="stat-card-change ${s.dir}">${s.change}</div>
-              </div>`).join('')}
+              { icon: '👩‍🎓', val: st.totalStudents ?? 0, label: 'Total Students' },
+              { icon: '👨‍🏫', val: st.totalInstructors ?? 0, label: 'Instructors' },
+              { icon: '📚', val: st.totalCourses ?? 0, label: 'Total Courses' },
+              { icon: '📋', val: st.totalEnrollments ?? 0, label: 'Enrollments' },
+              { icon: '✅', val: st.publishedCourses ?? 0, label: 'Published Courses' },
+              { icon: '⏳', val: st.pendingCoursesCount ?? 0, label: 'Pending Review' }
+            ].map(s => `<div class="stat-card"><div class="stat-card-icon">${s.icon}</div><div class="stat-card-value">${s.val}</div><div class="stat-card-label">${s.label}</div></div>`).join('')}
           </div>
 
           <div class="section-head"><div><h2>⏳ Pending Course Approvals</h2></div></div>
-          ${pendingCoursesList(d.pendingCourses)}`;
+          ${pendingCoursesList(pending)}`;
+        bindManagerActions(el);
       },
 
       users(el) {
-        const d = DATA.manager;
+        const users = roleData.users || [];
         el.innerHTML = `
           <div class="section-head">
-            <div><h2>👥 User Management</h2><p>Manage all platform users</p></div>
-            <button class="action-btn primary-action" onclick="toast('User creation form opening...')">+ Add User</button>
+            <div><h2>👥 User Management</h2><p>Manage all users in MySQL</p></div>
+            <button class="action-btn primary-action" id="addUserBtn">+ Add User</button>
           </div>
           <div class="dash-search">
             <input type="text" placeholder="Search users..." id="userSearch">
             <select id="roleFilter">
               <option value="all">All Roles</option>
-              <option value="Student">Students</option>
-              <option value="Instructor">Instructors</option>
-              <option value="Manager">Managers</option>
+              <option value="Student">Student</option>
+              <option value="Instructor">Instructor</option>
+              <option value="Manager">Manager</option>
             </select>
             <select id="statusFilter">
               <option value="all">All Status</option>
@@ -773,236 +610,254 @@
           </div>
           <div class="table-wrap">
             <table class="dash-table">
-              <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last Active</th><th>Courses</th><th>Actions</th></tr></thead>
-              <tbody id="userBody">${renderUsersRows(d.users)}</tbody>
+              <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Joined</th><th>Courses</th><th>Actions</th></tr></thead>
+              <tbody id="userBody">${renderUsersRows(users)}</tbody>
             </table>
           </div>`;
 
-        const searchInput = el.querySelector('#userSearch');
-        const roleFilter = el.querySelector('#roleFilter');
-        const statusFilter = el.querySelector('#statusFilter');
+        const sIn = el.querySelector('#userSearch');
+        const rFil = el.querySelector('#roleFilter');
+        const stFil = el.querySelector('#statusFilter');
         const tbody = el.querySelector('#userBody');
 
         function update() {
-          const q = searchInput.value.toLowerCase();
-          const r = roleFilter.value;
-          const s = statusFilter.value;
-          const filtered = d.users.filter(u =>
+          const q = sIn.value.toLowerCase();
+          const r = rFil.value;
+          const s = stFil.value;
+          const filtered = users.filter(u =>
             (r === 'all' || u.role === r) &&
             (s === 'all' || u.status === s) &&
             (u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
           );
           tbody.innerHTML = renderUsersRows(filtered);
+          bindManagerActions(el);
         }
 
-        [searchInput, roleFilter, statusFilter].forEach(el => el.addEventListener('change', update));
-        searchInput.addEventListener('input', update);
+        [sIn, rFil, stFil].forEach(x => x.addEventListener('change', update));
+        sIn.addEventListener('input', update);
+
+        el.querySelector('#addUserBtn').onclick = () => {
+          openFormModal('Add New User', `
+            <label style="font-size:11px;font-weight:700;color:var(--muted)">Full Name<input name="name" required style="${fieldStyle()}"></label>
+            <label style="font-size:11px;font-weight:700;color:var(--muted)">Email<input name="email" type="email" required style="${fieldStyle()}"></label>
+            <label style="font-size:11px;font-weight:700;color:var(--muted)">Password<input name="password" type="password" value="1234" required minlength="4" style="${fieldStyle()}"></label>
+            <label style="font-size:11px;font-weight:700;color:var(--muted)">Role
+              <select name="role" style="${fieldStyle()}">
+                <option value="Student">Student</option>
+                <option value="Instructor">Instructor</option>
+                <option value="Manager">Manager</option>
+              </select>
+            </label>`,
+            async (fd) => {
+              const res = await apiFetch('api/manager.php?action=create_user', {
+                method: 'POST',
+                body: JSON.stringify({ name: fd.get('name'), email: fd.get('email'), password: fd.get('password'), role: fd.get('role') })
+              });
+              toast(res.message);
+              await refreshAndRender('users');
+            });
+        };
+
+        bindManagerActions(el);
       },
 
       'courses-mgmt'(el) {
-        const courses = window.COURSES || [];
+        const courses = roleData.courses || [];
         el.innerHTML = `
-          <div class="section-head"><div><h2>📚 Course Management</h2><p>All ${courses.length} platform courses</p></div></div>
-          <div class="dash-search">
-            <input type="text" placeholder="Search courses..." id="courseSearch">
-          </div>
+          <div class="section-head"><div><h2>📚 Course Management</h2><p>All ${courses.length} courses in MySQL</p></div></div>
+          <div class="dash-search"><input type="text" placeholder="Search courses..." id="courseSearch"></div>
           <div class="table-wrap">
             <table class="dash-table">
-              <thead><tr><th>Course</th><th>Instructor</th><th>Category</th><th>Type</th><th>Actions</th></tr></thead>
-              <tbody id="courseMgmtBody">
-                ${courses.slice(0, 20).map(c => `
-                  <tr>
-                    <td style="font-weight:700;max-width:200px;white-space:normal">${c.title}</td>
-                    <td>${c.instructor || c.channel || '—'}</td>
-                    <td>${c.category}</td>
-                    <td><span class="badge ${c.type === 'free' ? 'status-completed' : 'status-pending'}">${c.type}</span></td>
-                    <td class="action-btns">
-                      <button class="action-btn" onclick="toast('Viewing course...')">View</button>
-                      <button class="action-btn" onclick="toast('Editing course...')">Edit</button>
-                      <button class="action-btn danger" onclick="confirmAction('Archive this course?', 'This will hide it from students.', () => toast('Course archived.'))">Archive</button>
-                    </td>
-                  </tr>`).join('')}
-              </tbody>
+              <thead><tr><th>Course</th><th>Instructor</th><th>Category</th><th>Enrollments</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="courseMgmtBody">${renderManagerCoursesRows(courses)}</tbody>
             </table>
           </div>`;
 
-        const searchInput = el.querySelector('#courseSearch');
+        const sIn = el.querySelector('#courseSearch');
         const tbody = el.querySelector('#courseMgmtBody');
-        searchInput.addEventListener('input', () => {
-          const q = searchInput.value.toLowerCase();
-          const filtered = courses.filter(c =>
-            c.title.toLowerCase().includes(q) ||
-            (c.instructor || c.channel || '').toLowerCase().includes(q)
-          );
-          tbody.innerHTML = filtered.slice(0, 20).map(c => `
-            <tr>
-              <td style="font-weight:700;max-width:200px;white-space:normal">${c.title}</td>
-              <td>${c.instructor || c.channel || '—'}</td>
-              <td>${c.category}</td>
-              <td><span class="badge ${c.type === 'free' ? 'status-completed' : 'status-pending'}">${c.type}</span></td>
-              <td class="action-btns">
-                <button class="action-btn" onclick="toast('Viewing course...')">View</button>
-                <button class="action-btn" onclick="toast('Editing course...')">Edit</button>
-              </td>
-            </tr>`).join('');
+        sIn.addEventListener('input', () => {
+          const q = sIn.value.toLowerCase();
+          tbody.innerHTML = renderManagerCoursesRows(courses.filter(c =>
+            c.title.toLowerCase().includes(q) || c.instructor.toLowerCase().includes(q)
+          ));
+          bindManagerActions(el);
         });
+        bindManagerActions(el);
       },
 
       approvals(el) {
-        const d = DATA.manager;
         el.innerHTML = `
-          <div class="section-head"><div><h2>✅ Course Approvals</h2><p>Review courses pending publication</p></div></div>
-          ${pendingCoursesList(d.pendingCourses)}`;
+          <div class="section-head"><div><h2>✅ Course Approvals</h2><p>Approve or reject pending courses</p></div></div>
+          ${pendingCoursesList(roleData.pendingCourses || [])}`;
+        bindManagerActions(el);
+      },
+
+      categories(el) {
+        const cats = roleData.categories || [];
+        el.innerHTML = `
+          <div class="section-head">
+            <div><h2>🏷️ Categories</h2><p>Manage course categories</p></div>
+            <button class="action-btn primary-action" id="addCatBtn">+ Add Category</button>
+          </div>
+          <div class="table-wrap">
+            <table class="dash-table">
+              <thead><tr><th>ID</th><th>Name</th><th>Courses</th></tr></thead>
+              <tbody>${cats.map(c => `<tr><td>#${c.category_id}</td><td style="font-weight:700">${esc(c.name)}</td><td>${c.course_count}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>`;
+
+        el.querySelector('#addCatBtn').onclick = () => {
+          openFormModal('Add Category', `
+            <label style="font-size:11px;font-weight:700;color:var(--muted)">Category Name<input name="name" required style="${fieldStyle()}"></label>`,
+            async (fd) => {
+              const res = await apiFetch('api/manager.php?action=add_category', {
+                method: 'POST',
+                body: JSON.stringify({ name: fd.get('name') })
+              });
+              toast(res.message);
+              await refreshAndRender('categories');
+            });
+        };
       },
 
       analytics(el) {
-        const d = DATA.manager;
-        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-        const maxH = Math.max(...d.weeklyEnrollments);
+        const st = roleData.stats || {};
+        const cats = roleData.categories || [];
+        const maxC = Math.max(1, ...cats.map(c => Number(c.course_count)));
         el.innerHTML = `
-          <div class="section-head"><div><h2>📊 Analytics & Reports</h2><p>Platform-wide performance data</p></div></div>
+          <div class="section-head"><div><h2>📊 Analytics & Reports</h2><p>Real-time counts from MySQL</p></div></div>
           <div class="flex-row">
             <div class="flex-col dash-panel">
-              <b style="font-size:13px;display:block;margin-bottom:14px">Weekly Enrollments</b>
+              <b style="font-size:13px;display:block;margin-bottom:14px">Courses per Category</b>
               <div class="css-chart">
-                ${d.weeklyEnrollments.map((h, i) => `
+                ${cats.map(c => `
                   <div class="chart-bar-wrap">
-                    <div class="chart-bar" data-val="${h}" style="height:${Math.round(h / maxH * 100)}%"></div>
-                    <div class="chart-label">${days[i]}</div>
+                    <div class="chart-bar" data-val="${c.course_count}" style="height:${Math.round((Number(c.course_count) / maxC) * 100)}%"></div>
+                    <div class="chart-label">${esc(c.name.slice(0, 6))}</div>
                   </div>`).join('')}
               </div>
             </div>
             <div class="flex-col dash-panel">
-              <b style="font-size:13px;display:block;margin-bottom:14px">Quick Stats</b>
+              <b style="font-size:13px;display:block;margin-bottom:14px">Platform Summary</b>
               ${[
-                ['Total Revenue', '\$148,200'],
-                ['Avg. Course Rating', '4.7 / 5.0'],
-                ['Refund Rate', '2.3%'],
-                ['Support Tickets', '14 open'],
-                ['Instructor Payout', '\$52,000 pending']
+                ['Total Students', st.totalStudents],
+                ['Total Instructors', st.totalInstructors],
+                ['Total Managers', st.totalManagers],
+                ['Total Enrollments', st.totalEnrollments],
+                ['Completion Rate', (st.completionRate ?? 0) + '%']
               ].map(([k, v]) => `
                 <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px">
-                  <span style="color:var(--muted)">${k}</span>
-                  <b>${v}</b>
+                  <span style="color:var(--muted)">${k}</span><b>${v ?? 0}</b>
                 </div>`).join('')}
-              <button class="action-btn primary-action" style="margin-top:14px;width:100%" onclick="toast('Generating full report...')">Download Full Report</button>
             </div>
-          </div>`;
-      },
-
-      audit(el) {
-        const d = DATA.manager;
-        el.innerHTML = `
-          <div class="section-head"><div><h2>🔍 Audit Logs</h2><p>Track all administrative actions</p></div></div>
-          <div class="dash-panel">
-            ${d.auditLogs.map(l => `
-              <div class="log-item">
-                <div class="log-action">${l.action}</div>
-                <div class="log-detail">${l.detail}</div>
-                <div class="log-time">🕐 ${l.time}</div>
-              </div>`).join('')}
-          </div>`;
-      },
-
-      settings(el) {
-        el.innerHTML = `
-          <div class="section-head"><div><h2>⚙️ Platform Settings</h2></div></div>
-          <div class="dash-panel" style="max-width:600px">
-            ${[
-              ['Platform Name', 'Zatuna'],
-              ['Default Language', 'English'],
-              ['Timezone', 'UTC+3 (Cairo)'],
-              ['Registration Mode', 'Open Registration'],
-              ['Payment Gateway', 'Stripe + PayPal']
-            ].map(([label, val]) => `
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);font-size:12px">
-                <span style="font-weight:700">${label}</span>
-                <div style="display:flex;align-items:center;gap:8px">
-                  <span style="color:var(--muted)">${val}</span>
-                  <button class="action-btn" onclick="toast('Edit mode for ${label}')">Edit</button>
-                </div>
-              </div>`).join('')}
-            <button class="action-btn primary-action" style="margin-top:16px" onclick="toast('Settings saved!')">Save All Settings</button>
           </div>`;
       }
     }
   };
 
-  /* ── HELPERS ── */
-
+  /* ── COMPONENT RENDERERS & ACTION BINDERS ── */
   function courseCard(c) {
     const pct = c.totalLessons > 0 ? Math.round((c.completedLessons / c.totalLessons) * 100) : 0;
+    const isDone = c.completedLessons >= c.totalLessons;
     return `
-      <div class="dash-course-card" data-video="${c.videoUrl || '#'}">
+      <div class="dash-course-card">
         <div class="dash-course-thumb">
-          <img src="${c.image}" alt="${c.title}" onerror="this.style.display='none';this.parentNode.style.background='var(--pale)'">
-          <span class="dash-course-status-badge status-${c.status.toLowerCase().replace(' ', '-')}">${c.status}</span>
+          <img src="${esc(c.image)}" alt="${esc(c.title)}" onerror="this.style.display='none';this.parentNode.style.background='var(--pale)'">
+          <span class="dash-course-status-badge status-${c.status.toLowerCase().replace(' ', '-')}">${esc(c.status)}</span>
         </div>
         <div class="dash-course-body">
-          <div class="dash-course-cat">${c.category}</div>
-          <div class="dash-course-title">${c.title}</div>
-          <div class="dash-course-instructor">👤 ${c.instructor}</div>
+          <div class="dash-course-cat">${esc(c.category)} · ${esc(c.level)}</div>
+          <div class="dash-course-title">${esc(c.title)}</div>
+          <div class="dash-course-instructor">👤 ${esc(c.instructor)}</div>
           <div class="progress-wrap">
-            <div class="progress-label">
-              <span>${c.completedLessons}/${c.totalLessons} lessons</span>
-              <span>${pct}%</span>
-            </div>
+            <div class="progress-label"><span>${c.completedLessons}/${c.totalLessons} lessons</span><span>${pct}%</span></div>
             <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
           </div>
           <div class="dash-course-foot">
-            <span style="font-size:10px;color:var(--muted)">Last: ${c.lastLesson.substring(0, 30)}…</span>
-            <button class="action-btn primary-action course-watch-btn">▶ Continue</button>
+            <a href="${esc(c.videoUrl)}" target="_blank" class="action-btn" style="text-decoration:none">▶ Watch</a>
+            ${!isDone
+              ? `<button class="action-btn primary-action complete-lesson-btn" data-enrollment-id="${c.enrollment_id}">✓ Complete Next Lesson</button>`
+              : `<span class="badge status-completed">🎓 Completed</span>`}
           </div>
         </div>
       </div>`;
   }
 
-  function bindCourseCards(el) {
-    el.querySelectorAll('.dash-course-card').forEach(card => {
-      card.querySelector('.course-watch-btn')?.addEventListener('click', e => {
-        e.stopPropagation();
-        const url = card.dataset.video;
-        if (url && url !== '#') window.open(url, '_blank');
-        else toast('Video URL not available for this course.');
-      });
-    });
-  }
-
-  function taskItem(t) {
+  function assessmentItem(a) {
+    const today = new Date().toISOString().slice(0, 10);
+    const urgency = a.submission_id ? 'upcoming' : (a.due_date && a.due_date < today ? 'overdue' : 'soon');
     const icons = { assignment: '📄', quiz: '📝', exam: '📋' };
     return `
-      <div class="task-item task-${t.urgency}">
+      <div class="task-item task-${urgency}">
         <div class="task-dot"></div>
         <div class="task-info">
-          <div class="task-title">${icons[t.type] || '📌'} ${t.title}</div>
-          <div class="task-course">${t.course}</div>
-          <div class="task-due">${t.urgency === 'overdue' ? '⚠️ OVERDUE – ' : t.urgency === 'soon' ? '⏰ Due soon – ' : '📅 Due '} ${t.due}</div>
+          <div class="task-title">${icons[a.type] || '📌'} ${esc(a.title)}</div>
+          <div class="task-course">${esc(a.course)} · Max Score: ${a.max_score}</div>
+          <div class="task-due">${a.submission_status === 'Graded'
+            ? `✅ Graded: ${a.score}/${a.max_score}${a.feedback ? ' – ' + esc(a.feedback) : ''}`
+            : a.submission_status === 'Pending'
+              ? '⏳ Submitted – Awaiting Grade'
+              : `📅 Due: ${esc(a.due_date || 'No deadline')}`}</div>
         </div>
-        <button class="action-btn" onclick="toast('Opening task...')">Open</button>
+        ${!a.submission_id
+          ? `<button class="action-btn primary-action submit-assess-btn" data-id="${a.assessment_id}" data-title="${esc(a.title)}">Submit</button>`
+          : `<span class="badge ${a.submission_status === 'Graded' ? 'status-completed' : 'status-pending'}">${esc(a.submission_status)}</span>`}
       </div>`;
   }
 
+  function bindStudentActions(el) {
+    el.querySelectorAll('.complete-lesson-btn').forEach(btn => {
+      btn.onclick = async () => {
+        try {
+          const res = await apiFetch('api/student.php?action=complete_lesson', {
+            method: 'POST',
+            body: JSON.stringify({ enrollment_id: parseInt(btn.dataset.enrollmentId, 10) })
+          });
+          toast(res.certificate_issued ? '🎓 Course completed! Certificate issued!' : `Lesson completed (${res.completed_lessons}/${res.total_lessons}) ✓`);
+          await refreshAndRender();
+        } catch (err) {
+          toast('❌ ' + err.message);
+        }
+      };
+    });
+
+    el.querySelectorAll('.submit-assess-btn').forEach(btn => {
+      btn.onclick = () => {
+        openFormModal(`Submit: ${btn.dataset.title}`, `
+          <label style="font-size:11px;font-weight:700;color:var(--muted)">Attachment / Solution Link (optional)
+            <input name="file_url" placeholder="https://..." style="${fieldStyle()}">
+          </label>`,
+          async (fd) => {
+            const res = await apiFetch('api/student.php?action=submit_assessment', {
+              method: 'POST',
+              body: JSON.stringify({ assessment_id: parseInt(btn.dataset.id, 10), file_url: fd.get('file_url') })
+            });
+            toast(res.message);
+            await refreshAndRender();
+          });
+      };
+    });
+  }
+
   function instrCoursesTable(courses) {
+    if (!courses.length) return `<div class="empty-state"><p>No courses created yet.</p></div>`;
     return `
       <table class="dash-table">
-        <thead><tr><th>Course</th><th>Status</th><th>Students</th><th>Completion</th><th>Last Updated</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Course</th><th>Status</th><th>Students</th><th>Completion</th><th>Actions</th></tr></thead>
         <tbody>
           ${courses.map(c => `
             <tr>
-              <td style="font-weight:700">${c.title}</td>
-              <td><span class="badge status-${c.status.toLowerCase()}">${c.status}</span></td>
-              <td>${c.students.toLocaleString()}</td>
+              <td style="font-weight:700">${esc(c.title)}</td>
+              <td><span class="badge status-${c.status.toLowerCase()}">${esc(c.status)}</span></td>
+              <td>${c.students}</td>
               <td>
                 <div style="display:flex;align-items:center;gap:8px">
-                  <div class="progress-bar-bg" style="width:80px;flex-shrink:0"><div class="progress-bar-fill" style="width:${c.completionRate}%"></div></div>
+                  <div class="progress-bar-bg" style="width:80px"><div class="progress-bar-fill" style="width:${c.completionRate}%"></div></div>
                   <span style="font-size:10px;font-weight:700">${c.completionRate}%</span>
                 </div>
               </td>
-              <td style="color:var(--muted);font-size:10px">${c.lastUpdated}</td>
               <td class="action-btns">
-                <button class="action-btn" onclick="toast('Viewing course details...')">View</button>
-                <button class="action-btn" onclick="toast('Opening course editor...')">Edit</button>
-                <button class="action-btn" onclick="toast('Opening student list...')">Students</button>
+                ${c.status === 'Draft' ? `<button class="action-btn primary-action submit-review-btn" data-id="${c.course_id}">Submit for Approval</button>` : `<span style="font-size:10px;color:var(--muted)">${esc(c.category)}</span>`}
               </td>
             </tr>`).join('')}
         </tbody>
@@ -1010,74 +865,212 @@
   }
 
   function renderStudentsRows(students) {
+    if (!students.length) return `<tr><td colspan="5" style="text-align:center;color:var(--muted)">No enrolled students found.</td></tr>`;
     return students.map(s => `
       <tr>
-        <td>
-          <div class="user-cell">
-            <div class="user-cell-avatar">${initials(s.name)}</div>
-            <div>
-              <div class="user-cell-name">${s.name}</div>
-              <div class="user-cell-email">${s.email}</div>
-            </div>
-          </div>
-        </td>
-        <td>${s.course}</td>
-        <td>
-          <div style="display:flex;align-items:center;gap:8px">
-            <div class="progress-bar-bg" style="width:80px;flex-shrink:0"><div class="progress-bar-fill" style="width:${s.progress}%"></div></div>
-            <span style="font-size:10px;font-weight:700">${s.progress}%</span>
-          </div>
-        </td>
-        <td style="font-size:10px;color:var(--muted)">${s.lastActive}</td>
-        <td><span class="badge status-${s.status.toLowerCase()}">${s.status}</span></td>
-        <td class="action-btns">
-          <button class="action-btn" onclick="toast('Viewing student profile...')">View</button>
-          <button class="action-btn" onclick="toast('Message sent!')">Message</button>
-        </td>
+        <td><div class="user-cell"><div class="user-cell-avatar">${initials(s.name)}</div><div><div class="user-cell-name">${esc(s.name)}</div><div class="user-cell-email">${esc(s.email)}</div></div></div></td>
+        <td>${esc(s.course)}</td>
+        <td><div style="display:flex;align-items:center;gap:8px"><div class="progress-bar-bg" style="width:80px"><div class="progress-bar-fill" style="width:${s.progress}%"></div></div><span style="font-size:10px;font-weight:700">${s.progress}%</span></div></td>
+        <td style="font-size:10px;color:var(--muted)">${esc(s.enrolledAt)}</td>
+        <td><span class="badge status-${s.status.toLowerCase()}">${esc(s.status)}</span></td>
       </tr>`).join('');
+  }
+
+  function submissionItem(s) {
+    return `
+      <div class="task-item task-${s.status === 'Pending' ? 'soon' : 'upcoming'}">
+        <div class="task-dot"></div>
+        <div class="task-info">
+          <div class="task-title">${esc(s.title)} – <span style="color:var(--muted)">${esc(s.student)}</span></div>
+          <div class="task-course">${esc(s.course)} · ${esc(s.type)} · Submitted: ${esc(s.submitted)}</div>
+          <div class="task-due">${s.status === 'Graded' ? `✅ Graded: ${s.score}/${s.max_score}` : '⏳ Awaiting Grade'}</div>
+        </div>
+        ${s.status === 'Pending'
+          ? `<button class="action-btn primary-action grade-sub-btn" data-id="${s.submission_id}" data-max="${s.max_score}" data-student="${esc(s.student)}">Grade</button>`
+          : `<span class="badge status-completed">Graded</span>`}
+      </div>`;
+  }
+
+  function openCreateCourseModal() {
+    const cats = roleData.categories || [];
+    openFormModal('Create New Course', `
+      <label style="font-size:11px;font-weight:700;color:var(--muted)">Title<input name="title" required style="${fieldStyle()}"></label>
+      <label style="font-size:11px;font-weight:700;color:var(--muted)">Category
+        <select name="category_id" style="${fieldStyle()}">${cats.map(c => `<option value="${c.category_id}">${esc(c.name)}</option>`).join('')}</select>
+      </label>
+      <label style="font-size:11px;font-weight:700;color:var(--muted)">Description<textarea name="description" rows="2" style="${fieldStyle()}"></textarea></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label style="font-size:11px;font-weight:700;color:var(--muted)">Type
+          <select name="type" style="${fieldStyle()}"><option value="free">Free</option><option value="paid">Paid</option></select>
+        </label>
+        <label style="font-size:11px;font-weight:700;color:var(--muted)">Price (\$)<input name="price" type="number" step="0.01" value="0" style="${fieldStyle()}"></label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label style="font-size:11px;font-weight:700;color:var(--muted)">Level
+          <select name="level" style="${fieldStyle()}"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select>
+        </label>
+        <label style="font-size:11px;font-weight:700;color:var(--muted)">Duration (hours)<input name="duration_hours" type="number" min="1" value="10" style="${fieldStyle()}"></label>
+      </div>
+      <label style="font-size:11px;font-weight:700;color:var(--muted)">Video URL<input name="video_url" placeholder="https://youtube.com/..." style="${fieldStyle()}"></label>
+      <label style="font-size:11px;font-weight:700;color:var(--muted)">Initial Status
+        <select name="status" style="${fieldStyle()}"><option value="Pending">Submit for Manager Approval</option><option value="Draft">Save as Draft</option></select>
+      </label>`,
+      async (fd) => {
+        const res = await apiFetch('api/instructor.php?action=create_course', {
+          method: 'POST',
+          body: JSON.stringify(Object.fromEntries(fd.entries()))
+        });
+        toast(res.message);
+        await refreshAndRender();
+      });
+  }
+
+  function bindInstructorActions(el) {
+    el.querySelectorAll('.submit-review-btn').forEach(btn => {
+      btn.onclick = async () => {
+        try {
+          const res = await apiFetch('api/instructor.php?action=submit_for_review', {
+            method: 'POST',
+            body: JSON.stringify({ course_id: parseInt(btn.dataset.id, 10) })
+          });
+          toast(res.message);
+          await refreshAndRender();
+        } catch (err) { toast('❌ ' + err.message); }
+      };
+    });
+
+    el.querySelectorAll('.grade-sub-btn').forEach(btn => {
+      btn.onclick = () => {
+        openFormModal(`Grade: ${btn.dataset.student}`, `
+          <label style="font-size:11px;font-weight:700;color:var(--muted)">Score (0 – ${btn.dataset.max})
+            <input name="score" type="number" min="0" max="${btn.dataset.max}" required style="${fieldStyle()}">
+          </label>
+          <label style="font-size:11px;font-weight:700;color:var(--muted)">Feedback
+            <textarea name="feedback" rows="3" placeholder="Great work!" style="${fieldStyle()}"></textarea>
+          </label>`,
+          async (fd) => {
+            const res = await apiFetch('api/instructor.php?action=grade_submission', {
+              method: 'POST',
+              body: JSON.stringify({
+                submission_id: parseInt(btn.dataset.id, 10),
+                score: parseInt(fd.get('score'), 10),
+                feedback: fd.get('feedback')
+              })
+            });
+            toast(res.message);
+            await refreshAndRender();
+          });
+      };
+    });
   }
 
   function renderUsersRows(users) {
     return users.map(u => `
       <tr>
-        <td>
-          <div class="user-cell">
-            <div class="user-cell-avatar">${initials(u.name)}</div>
-            <div>
-              <div class="user-cell-name">${u.name}</div>
-              <div class="user-cell-email">${u.email}</div>
-            </div>
-          </div>
-        </td>
-        <td><span class="badge ${u.role === 'Manager' ? 'status-pending' : u.role === 'Instructor' ? 'status-published' : 'status-completed'}">${u.role}</span></td>
-        <td><span class="badge status-${u.status.toLowerCase()}">${u.status}</span></td>
-        <td style="font-size:10px;color:var(--muted)">${u.lastActive}</td>
+        <td><div class="user-cell"><div class="user-cell-avatar">${initials(u.name)}</div><div><div class="user-cell-name">${esc(u.name)}</div><div class="user-cell-email">${esc(u.email)}</div></div></div></td>
+        <td><span class="badge ${u.role === 'Manager' ? 'status-pending' : u.role === 'Instructor' ? 'status-published' : 'status-completed'}">${esc(u.role)}</span></td>
+        <td><span class="badge status-${u.status.toLowerCase()}">${esc(u.status)}</span></td>
+        <td style="font-size:10px;color:var(--muted)">${esc(u.lastActive)}</td>
         <td>${u.courses}</td>
         <td class="action-btns">
-          <button class="action-btn" onclick="toast('Viewing user...')">View</button>
-          <button class="action-btn" onclick="toast('Editing user...')">Edit</button>
+          <button class="action-btn change-role-btn" data-id="${u.user_id}" data-role="${esc(u.role)}" data-name="${esc(u.name)}">Role</button>
           ${u.status === 'Suspended'
-            ? `<button class="action-btn primary-action" onclick="toast('User unsuspended.')">Unsuspend</button>`
-            : `<button class="action-btn danger" onclick="confirmAction('Suspend ${u.name}?', 'The user will lose platform access.', () => toast('User suspended.'))">Suspend</button>`}
+            ? `<button class="action-btn primary-action user-status-btn" data-id="${u.user_id}" data-status="Active">Activate</button>`
+            : `<button class="action-btn danger user-status-btn" data-id="${u.user_id}" data-status="Suspended" data-name="${esc(u.name)}">Suspend</button>`}
+        </td>
+      </tr>`).join('');
+  }
+
+  function renderManagerCoursesRows(courses) {
+    return courses.map(c => `
+      <tr>
+        <td style="font-weight:700;max-width:220px;white-space:normal">${esc(c.title)}</td>
+        <td>${esc(c.instructor)}</td>
+        <td>${esc(c.category)}</td>
+        <td>${c.enrollments}</td>
+        <td><span class="badge status-${c.status.toLowerCase()}">${esc(c.status)}</span></td>
+        <td class="action-btns">
+          ${c.status !== 'Published' ? `<button class="action-btn primary-action course-review-btn" data-id="${c.course_id}" data-status="Published">Publish</button>` : ''}
+          ${c.status !== 'Archived' ? `<button class="action-btn danger course-review-btn" data-id="${c.course_id}" data-status="Archived" data-title="${esc(c.title)}">Archive</button>` : ''}
         </td>
       </tr>`).join('');
   }
 
   function pendingCoursesList(courses) {
+    if (!courses.length) return `<div class="empty-state"><div class="empty-icon">✅</div><h3>All caught up</h3><p>No courses pending approval.</p></div>`;
     return `<div class="task-list">${courses.map(c => `
       <div class="task-item task-upcoming">
         <div class="task-dot"></div>
         <div class="task-info">
-          <div class="task-title">${c.title}</div>
-          <div class="task-course">${c.instructor} · ${c.category} · ${c.lessons} lessons</div>
-          <div class="task-due">Submitted: ${c.submitted}</div>
+          <div class="task-title">${esc(c.title)}</div>
+          <div class="task-course">${esc(c.instructor)} · ${esc(c.category)} · ${esc(c.level)}</div>
         </div>
         <div class="action-btns">
-          <button class="action-btn primary-action" onclick="toast('Course \"${c.title}\" approved! ✅')">Approve</button>
-          <button class="action-btn danger" onclick="confirmAction('Reject &quot;${c.title}&quot;?', 'The instructor will be notified.', () => toast('Course rejected.'))">Reject</button>
-          <button class="action-btn" onclick="toast('Opening preview...')">Preview</button>
+          <button class="action-btn primary-action course-review-btn" data-id="${c.course_id}" data-status="Published">Approve</button>
+          <button class="action-btn danger course-review-btn" data-id="${c.course_id}" data-status="Rejected" data-title="${esc(c.title)}">Reject</button>
         </div>
       </div>`).join('')}</div>`;
+  }
+
+  function bindManagerActions(el) {
+    el.querySelectorAll('.user-status-btn').forEach(btn => {
+      btn.onclick = () => {
+        const id = parseInt(btn.dataset.id, 10);
+        const status = btn.dataset.status;
+        const run = async () => {
+          try {
+            const res = await apiFetch('api/manager.php?action=update_user_status', {
+              method: 'POST',
+              body: JSON.stringify({ user_id: id, status })
+            });
+            toast(res.message);
+            await refreshAndRender();
+          } catch (err) { toast('❌ ' + err.message); }
+        };
+        if (status === 'Suspended') {
+          confirmAction(`Suspend ${btn.dataset.name}?`, 'The user will lose access immediately.', run);
+        } else run();
+      };
+    });
+
+    el.querySelectorAll('.change-role-btn').forEach(btn => {
+      btn.onclick = () => {
+        openFormModal(`Change Role: ${btn.dataset.name}`, `
+          <label style="font-size:11px;font-weight:700;color:var(--muted)">Select Role
+            <select name="role" style="${fieldStyle()}">
+              ${['Student', 'Instructor', 'Manager'].map(r => `<option ${r === btn.dataset.role ? 'selected' : ''}>${r}</option>`).join('')}
+            </select>
+          </label>`,
+          async (fd) => {
+            const res = await apiFetch('api/manager.php?action=update_user_role', {
+              method: 'POST',
+              body: JSON.stringify({ user_id: parseInt(btn.dataset.id, 10), role: fd.get('role') })
+            });
+            toast(res.message);
+            await refreshAndRender();
+          });
+      };
+    });
+
+    el.querySelectorAll('.course-review-btn').forEach(btn => {
+      btn.onclick = () => {
+        const id = parseInt(btn.dataset.id, 10);
+        const status = btn.dataset.status;
+        const run = async () => {
+          try {
+            const res = await apiFetch('api/manager.php?action=review_course', {
+              method: 'POST',
+              body: JSON.stringify({ course_id: id, status })
+            });
+            toast(res.message);
+            await refreshAndRender();
+          } catch (err) { toast('❌ ' + err.message); }
+        };
+        if (status === 'Rejected' || status === 'Archived') {
+          confirmAction(`${status} "${btn.dataset.title}"?`, 'Confirm changing course visibility.', run);
+        } else run();
+      };
+    });
   }
 
   /* ── CONFIRM DIALOG ── */
@@ -1086,30 +1079,25 @@
     $('#confirmTitle').textContent = title;
     $('#confirmMsg').textContent = msg;
     dialog.showModal();
-    $('#confirmOk').onclick = () => { cb(); dialog.close(); };
+    $('#confirmOk').onclick = () => { dialog.close(); cb(); };
     $('#confirmCancel').onclick = () => dialog.close();
   };
 
-  /* ── NOTIFICATIONS ── */
+  /* ── NOTIFICATIONS & TOPBAR MENUS ── */
   function renderNotifications() {
     const list = $('#notifList');
     list.innerHTML = notifications.length
       ? notifications.map((n, i) => `
           <div class="notif-item ${n.read ? 'read' : ''}" data-i="${i}">
             <div class="notif-dot"></div>
-            <div class="notif-text">
-              ${n.text}
-              <div class="notif-time">${n.time}</div>
-            </div>
+            <div class="notif-text">${esc(n.text)}<div class="notif-time">${esc(n.time)}</div></div>
           </div>`).join('')
       : '<div class="empty-state" style="padding:30px"><div class="empty-icon">🔔</div><p>No notifications</p></div>';
 
     list.querySelectorAll('.notif-item').forEach(item => {
       item.onclick = () => {
-        const i = parseInt(item.dataset.i);
-        notifications[i].read = true;
+        notifications[parseInt(item.dataset.i, 10)].read = true;
         item.classList.add('read');
-        item.querySelector('.notif-dot').style.background = 'var(--border)';
         updateNotifBadge();
       };
     });
@@ -1117,87 +1105,48 @@
 
   $('#notifBtn').onclick = (e) => {
     e.stopPropagation();
-    const panel = $('#notifPanel');
-    panel.classList.toggle('hidden');
-    if (!panel.classList.contains('hidden')) renderNotifications();
+    $('#notifPanel').classList.toggle('hidden');
+    if (!$('#notifPanel').classList.contains('hidden')) renderNotifications();
   };
-
-  $('#notifClear').onclick = () => {
-    notifications.forEach(n => n.read = true);
-    updateNotifBadge();
-    renderNotifications();
-  };
-
+  $('#notifClear').onclick = () => { notifications.forEach(n => n.read = true); updateNotifBadge(); renderNotifications(); };
   document.addEventListener('click', e => {
-    if (!$('#notifPanel').contains(e.target) && e.target !== $('#notifBtn')) {
-      $('#notifPanel').classList.add('hidden');
-    }
+    if (!$('#notifPanel').contains(e.target) && e.target !== $('#notifBtn')) $('#notifPanel').classList.add('hidden');
+    if (!$('#topbarProfile').contains(e.target)) $('#dotsDropdown').classList.add('hidden');
   });
 
-  /* ── DOTS MENU ── */
-  $('#dotsMenuBtn').onclick = (e) => {
-    e.stopPropagation();
-    $('#dotsDropdown').classList.toggle('hidden');
-  };
-
-  document.addEventListener('click', e => {
-    if (!$('#topbarProfile').contains(e.target)) {
-      $('#dotsDropdown').classList.add('hidden');
-    }
-  });
+  $('#dotsMenuBtn').onclick = (e) => { e.stopPropagation(); $('#dotsDropdown').classList.toggle('hidden'); };
 
   $$('.dots-item').forEach(item => {
-    item.onclick = (e) => {
+    item.onclick = async (e) => {
       e.preventDefault();
       const action = item.dataset.action;
       $('#dotsDropdown').classList.add('hidden');
       if (action === 'logout') {
+        try { await apiFetch('api/auth.php?action=logout', { method: 'POST' }); } catch (err) { /* ignore */ }
         localStorage.removeItem('edugreen-user');
         window.location.href = 'index.html';
-      } else if (action === 'settings') {
+      } else if (action === 'settings' || action === 'profile') {
         navigateTo('settings', 'Settings');
-      } else if (action === 'profile') {
-        navigateTo('settings', 'Settings');
-      } else if (action === 'notif-settings') {
-        toast('Notifications settings coming soon.');
-      } else if (action === 'help') {
-        toast('Help Center coming soon.');
-      } else if (action === 'privacy') {
-        toast('Privacy & Security coming soon.');
+      } else {
+        toast('Feature available in full release.');
       }
     };
   });
 
-  /* ── MOBILE SIDEBAR TOGGLE ── */
-  function openSidebar() {
-    $('#sidebar').classList.add('open');
-    $('#sidebarOverlay').classList.add('open');
-    document.body.style.overflow = 'hidden';
-  }
-
-  function closeSidebar() {
-    $('#sidebar').classList.remove('open');
-    $('#sidebarOverlay').classList.remove('open');
-    document.body.style.overflow = '';
-  }
-
+  /* ── MOBILE SIDEBAR ── */
+  function openSidebar() { $('#sidebar').classList.add('open'); $('#sidebarOverlay').classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function closeSidebar() { $('#sidebar').classList.remove('open'); $('#sidebarOverlay').classList.remove('open'); document.body.style.overflow = ''; }
   $('#topbarHamburger').onclick = openSidebar;
   $('#sidebarClose').onclick = closeSidebar;
   $('#sidebarOverlay').onclick = closeSidebar;
 
-  /* ── TOAST (global) ── */
-  window.toast = function (msg, dur = 3000) {
-    const t = $('#toast');
-    if (!t) return;
-    clearTimeout(toastTimer);
-    t.textContent = msg;
-    t.classList.add('show');
-    toastTimer = setTimeout(() => t.classList.remove('show'), dur);
-  };
-
   /* ── INIT ── */
-  renderSidebar();
-  renderTopbar();
-  navigateTo('overview', NAV[currentUser.role]?.[0]?.label || 'Overview');
-
+  try {
+    await loadRoleData();
+    renderSidebar();
+    renderTopbar();
+    navigateTo('overview', NAV[currentUser.role]?.[0]?.label || 'Overview');
+  } catch (err) {
+    toast('❌ ' + err.message);
+  }
 })();

@@ -1,4 +1,4 @@
-(()=>{
+(() => {
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const root = document.documentElement;
@@ -8,12 +8,10 @@
   const sort = $("#sort");
   let toastTimer;
 
-  // Predefined Accounts (Password: 1234)
-  const DEMO_ACCOUNTS = {
-    "student@zatuna.com": { name: "Student User", role: "Student", email: "student@zatuna.com" },
-    "instructor@zatuna.com": { name: "Instructor User", role: "Instructor", email: "instructor@zatuna.com" },
-    "manager@zatuna.com": { name: "Manager User", role: "Manager", email: "manager@zatuna.com" }
-  };
+  // Live data loaded from MySQL API (falls back to courses.js if API unreachable)
+  let coursesData = window.COURSES || [];
+  let categoriesData = window.COURSE_CATEGORIES || [];
+  let enrolledCourseIds = [];
 
   const escape = s => String(s || "").replace(/[&<>"']/g, c => ({
     "&": "&amp;",
@@ -33,7 +31,24 @@
     t.textContent = msg;
     t.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2800);
+  }
+
+  async function apiFetch(url, options = {}) {
+    if (window.location.protocol === "file:") {
+      throw new Error("Please open the project via XAMPP (http://localhost/Zatuna) so PHP & MySQL can run.");
+    }
+    const res = await fetch(url, {
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...options
+    });
+    const data = await res.json().catch(() => null);
+    if (!data) throw new Error("Invalid server response.");
+    if (!res.ok || data.ok === false) {
+      throw new Error(data.error || "Request failed.");
+    }
+    return data;
   }
 
   function theme(t) {
@@ -46,15 +61,22 @@
   theme(localStorage.getItem("edugreen-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   $("#themeBtn").onclick = () => theme(root.dataset.theme === "dark" ? "light" : "dark");
 
-  if (window.COURSE_CATEGORIES) {
-    window.COURSE_CATEGORIES.forEach(c => category.add(new Option(c, c)));
+  function populateCategorySelect() {
+    while (category.options.length > 1) category.remove(1);
+    categoriesData.forEach(c => category.add(new Option(c, c)));
   }
 
   function card(c) {
     let image = c.image ? `<img src="${escape(c.image)}" alt="${escape(c.title)} cover">` : "";
     let teacherName = c.instructor || c.channel || "Instructor";
+    let user = getStoredUser();
+    let isEnrolled = c.course_id && enrolledCourseIds.includes(c.course_id);
+    let enrollBtn = (c.course_id && (!user || user.role === "Student"))
+      ? `<button type="button" class="watchLink enrollBtn" data-course-id="${c.course_id}" ${isEnrolled ? "disabled style='opacity:0.7'" : ""}>${isEnrolled ? "✓ Enrolled" : "+ Enroll"}</button>`
+      : "";
+
     return `
-      <article class="course" data-id="${escape(c.id)}" data-url="${escape(c.videoUrl)}">
+      <article class="course" data-id="${escape(c.id)}" data-course-id="${c.course_id || ""}" data-url="${escape(c.videoUrl)}">
         <div class="courseImage">
           ${image}
           <div class="placeholder ${c.image ? "hidden" : ""}">
@@ -73,7 +95,10 @@
           </div>
           <div class="courseFoot">
             <span class="price ${c.type === "free" ? "free" : ""}">${c.type === "free" ? "Free" : escape(c.currency) + c.price}</span>
-            <a href="${escape(c.videoUrl)}" target="_blank" rel="noopener noreferrer" class="watchLink" onclick="event.stopPropagation()">Watch video ↗</a>
+            <div style="display:flex;gap:6px;align-items:center">
+              ${enrollBtn}
+              <a href="${escape(c.videoUrl)}" target="_blank" rel="noopener noreferrer" class="watchLink" onclick="event.stopPropagation()">Watch ↗</a>
+            </div>
           </div>
         </div>
       </article>
@@ -82,8 +107,7 @@
 
   function render() {
     let q = search.value.toLowerCase().trim();
-    let coursesList = window.COURSES || [];
-    let items = coursesList.filter(c => {
+    let items = coursesData.filter(c => {
       let teacherName = c.instructor || c.channel || "";
       return (!q || `${c.title} ${teacherName} ${c.category} ${c.id}`.toLowerCase().includes(q)) &&
         (category.value === "all" || c.category === category.value) &&
@@ -105,17 +129,36 @@
 
     $("#freeCount").textContent = f.length + " courses";
     $("#paidCount").textContent = p.length + " courses";
-    $("#summary").textContent = `Showing ${items.length} of ${coursesList.length} courses`;
+    $("#summary").textContent = `Showing ${items.length} of ${coursesData.length} courses`;
 
     $("#free-courses").classList.toggle("hidden", !f.length);
     $("#paid-courses").classList.toggle("hidden", !p.length);
     $("#empty").classList.toggle("hidden", !!items.length);
 
     $$(".course").forEach(b => {
-      b.onclick = (e) => {
+      b.onclick = () => {
         let url = b.dataset.url;
-        if (url) {
-          window.open(url, "_blank");
+        if (url) window.open(url, "_blank");
+      };
+    });
+
+    $$(".enrollBtn").forEach(btn => {
+      btn.onclick = async (e) => {
+        e.stopPropagation();
+        const courseId = parseInt(btn.dataset.courseId, 10);
+        if (!courseId) return;
+        try {
+          const res = await apiFetch("api/courses.php?action=enroll", {
+            method: "POST",
+            body: JSON.stringify({ course_id: courseId })
+          });
+          if (!enrolledCourseIds.includes(courseId)) {
+            enrolledCourseIds.push(courseId);
+          }
+          toast(res.message || "Enrolled successfully!");
+          render();
+        } catch (err) {
+          toast("⚠️ " + err.message);
         }
       };
     });
@@ -128,23 +171,6 @@
     sort.value = "default";
     $$(".categoryCard").forEach(b => b.classList.remove("selected"));
     render();
-  }
-
-  function openCourse(id) {
-    let coursesList = window.COURSES || [];
-    let c = coursesList.find(c => c.id === id);
-    if (!c) return;
-    let teacherName = c.instructor || c.channel || "Instructor";
-    let artContent = c.image ? `<img src="${escape(c.image)}" alt="cover" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">` : `▶`;
-    $("#dialogContent").innerHTML = `
-      <div class="dialogArt" style="padding:0;overflow:hidden">${artContent}</div>
-      <div class="eyebrow">${escape(c.id)} · ${escape(c.category)}</div>
-      <h2>${escape(c.title)}</h2>
-      <p class="dialogText">${escape(c.description)}</p>
-      <p class="dialogText">Instructor: <b>${escape(teacherName)}</b> · Duration: <b>${c.durationHours} hours</b> · Price: <b>${c.type === "free" ? "Free" : escape(c.currency) + c.price}</b></p>
-      <a class="btn primary" id="enroll" href="${escape(c.videoUrl)}" target="_blank" rel="noopener noreferrer">Watch Video Now ↗</a>
-    `;
-    $("#dialog").showModal();
   }
 
   function categories() {
@@ -160,13 +186,10 @@
       "Mathematics": "∑"
     };
 
-    let categoriesList = window.COURSE_CATEGORIES || [];
-    let coursesList = window.COURSES || [];
-
-    $("#categoryGrid").innerHTML = categoriesList.map(c => `
+    $("#categoryGrid").innerHTML = categoriesData.map(c => `
       <button class="categoryCard" data-cat="${escape(c)}">
         <span class="catIcon">${symbols[c] || "✳"}</span>
-        <span><b>${escape(c)}</b><small>${coursesList.filter(x => x.category === c).length} courses</small></span>
+        <span><b>${escape(c)}</b><small>${coursesData.filter(x => x.category === c).length} courses</small></span>
         <span>↗</span>
       </button>
     `).join("");
@@ -223,8 +246,13 @@
           <button id="signOutBtn" class="signOutBtn">Sign Out</button>
         </div>
       `;
-      $("#signOutBtn").onclick = () => {
+      $("#signOutBtn").onclick = async () => {
+        try {
+          await apiFetch("api/auth.php?action=logout", { method: "POST" });
+        } catch (e) { /* ignore */ }
+        enrolledCourseIds = [];
         setStoredUser(null);
+        render();
         toast("You have signed out.");
         setTimeout(() => openAuthModal("signin"), 200);
       };
@@ -274,6 +302,21 @@
     });
   }
 
+  async function performLogin(email, password) {
+    try {
+      const res = await apiFetch("api/auth.php?action=login", {
+        method: "POST",
+        body: JSON.stringify({ email, password })
+      });
+      setStoredUser(res.user);
+      $("#authDialog").close();
+      await loadCatalogFromServer();
+      toast(`Welcome, ${res.user.name}! (${res.user.role}) 👋`);
+    } catch (err) {
+      toast("❌ " + err.message);
+    }
+  }
+
   // Bind global UI controls
   [search, category, type, sort].forEach(el => el.addEventListener(el === search ? "input" : "change", render));
   $("#clear").onclick = clear;
@@ -318,17 +361,13 @@
     }
   });
 
-  // Handle Demo Buttons
+  // Handle Demo Buttons (authenticates via PHP + MySQL)
   $$(".demoBtn").forEach(btn => {
     btn.onclick = () => {
       const email = btn.dataset.email;
-      const name = btn.dataset.name;
-      const role = btn.dataset.role;
       $("#signinEmail").value = email;
       $("#signinPassword").value = "1234";
-      setStoredUser({ name, email, role });
-      $("#authDialog").close();
-      toast(`Signed in as ${role} (${name})! 🔑`);
+      performLogin(email, "1234");
     };
   });
 
@@ -336,63 +375,80 @@
     e.preventDefault();
     const email = $("#signinEmail").value.trim().toLowerCase();
     const password = $("#signinPassword").value;
-
-    if (password !== "1234") {
-      toast("Incorrect password! Password is: 1234");
-      return;
-    }
-
-    let user = DEMO_ACCOUNTS[email] || {
-      name: email.split("@")[0],
-      email: email,
-      role: "Student"
-    };
-
-    setStoredUser(user);
-    $("#authDialog").close();
-    toast(`Welcome, ${user.name}! (${user.role}) 👋`);
+    performLogin(email, password);
   };
 
-  $("#signupForm").onsubmit = e => {
+  $("#signupForm").onsubmit = async e => {
     e.preventDefault();
     const name = $("#signupName").value.trim();
-    const email = $("#signupEmail").value.trim();
+    const email = $("#signupEmail").value.trim().toLowerCase();
+    const role = $("#signupRole") ? $("#signupRole").value : "Student";
     const password = $("#signupPassword").value;
 
-    if (password !== "1234") {
-      toast("Note: Set password to 1234 for demo accounts.");
+    try {
+      const res = await apiFetch("api/auth.php?action=register", {
+        method: "POST",
+        body: JSON.stringify({ name, email, role, password })
+      });
+      setStoredUser(res.user);
+      $("#authDialog").close();
+      await loadCatalogFromServer();
+      toast(`Account created as ${res.user.role}! Welcome, ${res.user.name}! 🎉`);
+    } catch (err) {
+      toast("❌ " + err.message);
     }
-
-    const user = { name, email, role: "Student" };
-    setStoredUser(user);
-    $("#authDialog").close();
-    toast(`Account created! Welcome, ${name}! 🎉`);
   };
 
   $("#googleLogin").onclick = () => {
-    setStoredUser({ name: "Google User", email: "user@gmail.com", role: "Student" });
-    $("#authDialog").close();
-    toast("Signed in with Google! 🌐");
+    toast("Use Sign In / Create Account or Demo buttons to connect with MySQL.");
   };
 
   $("#githubLogin").onclick = () => {
-    setStoredUser({ name: "GitHub Dev", email: "dev@github.com", role: "Student" });
-    $("#authDialog").close();
-    toast("Signed in with GitHub! 🐙");
+    toast("Use Sign In / Create Account or Demo buttons to connect with MySQL.");
   };
 
   $("#forgotPassword").onclick = e => {
     e.preventDefault();
-    toast("Password reset link sent to your email!");
+    toast("Password for seeded demo accounts is: 1234");
   };
 
-  renderUserHeader();
-  categories();
-  render();
-
-  // Enforce mandatory login on initial page load
-  if (!getStoredUser()) {
-    document.body.style.overflow = "hidden";
-    setTimeout(() => openAuthModal("signin"), 300);
+  async function loadCatalogFromServer() {
+    try {
+      const data = await apiFetch("api/courses.php?action=list", { method: "GET" });
+      if (Array.isArray(data.courses) && data.courses.length > 0) {
+        coursesData = data.courses;
+      }
+      if (Array.isArray(data.categories) && data.categories.length > 0) {
+        categoriesData = data.categories;
+      }
+      enrolledCourseIds = data.enrolledCourseIds || [];
+    } catch (e) {
+      // Fallback to local courses.js if API not yet reachable
+    }
+    populateCategorySelect();
+    categories();
+    render();
   }
+
+  async function init() {
+    if (window.location.protocol !== "file:") {
+      try {
+        const me = await apiFetch("api/auth.php?action=me", { method: "GET" });
+        setStoredUser(me.user || null);
+      } catch (e) {
+        setStoredUser(null);
+      }
+    } else {
+      toast("⚠️ Open via http://localhost/Zatuna on XAMPP to enable database features.");
+    }
+
+    await loadCatalogFromServer();
+
+    if (!getStoredUser()) {
+      document.body.style.overflow = "hidden";
+      setTimeout(() => openAuthModal("signin"), 300);
+    }
+  }
+
+  init();
 })();
