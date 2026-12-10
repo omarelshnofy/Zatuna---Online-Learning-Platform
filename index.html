@@ -13,7 +13,7 @@
         rel="stylesheet"
     >
 
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=3">
 </head>
 
 <body>
@@ -524,6 +524,8 @@
             </div>
         </div>
 
+        <div id="authAlert" class="authAlert hidden" role="alert"></div>
+
         <!-- Sign In Form -->
         <form id="signinForm" class="authForm">
             <h3>Welcome to Zatuna</h3>
@@ -605,11 +607,51 @@
         </form>
     </dialog>
 
+    <!-- Local Social OAuth Account Picker Dialog -->
+    <dialog id="socialAuthDialog" class="authDialog socialDialog">
+        <button id="closeSocialDialog" class="close" type="button" aria-label="Close">×</button>
+        <div class="socialDialogHead">
+            <div id="socialProviderIcon" class="socialProviderIcon"></div>
+            <div>
+                <div class="socialProviderTitleRow">
+                    <h3 id="socialProviderTitle">Sign in with Google</h3>
+                    <span class="socialSimBadge">Local Simulation</span>
+                </div>
+                <p id="socialProviderSub" class="authSub" style="margin:0">Choose an account to continue to Zatuna (saved in MySQL)</p>
+            </div>
+        </div>
+
+        <label class="inputField" style="margin-top:14px">
+            <span>Account Type (for new accounts)</span>
+            <select id="socialRole">
+                <option value="Student">🎓 Student</option>
+                <option value="Instructor">👨‍🏫 Instructor</option>
+            </select>
+        </label>
+
+        <div id="socialAccountsList" class="socialAccountsList"></div>
+
+        <div class="authDivider"><span>or use another account</span></div>
+
+        <form id="socialCustomForm" class="authForm">
+            <label class="inputField">
+                <span>Full Name</span>
+                <input type="text" id="socialCustomName" placeholder="e.g. Omar Ahmed" required>
+            </label>
+            <label class="inputField">
+                <span>Email address</span>
+                <input type="email" id="socialCustomEmail" placeholder="name@example.com" required>
+            </label>
+            <div id="socialAuthAlert" class="authAlert hidden" role="alert"></div>
+            <button type="submit" id="socialCustomSubmit" class="btn primary big fullWidth">Continue →</button>
+        </form>
+    </dialog>
+
     <!-- Toast Notification -->
     <div id="toast" class="toast"></div>
 
     <!-- JavaScript Files -->
     <script src="courses.js"></script>
-    <script src="app.js"></script>
+    <script src="app.js?v=3"></script>
 </body>
 </html>

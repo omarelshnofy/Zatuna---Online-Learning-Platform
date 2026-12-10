@@ -23,11 +23,27 @@
     return el;
   }
 
-  window.toast = function (msg, dur = 3000) {
+  function syncToastHost() {
     const t = $('#toast');
+    if (!t) return null;
+    const openDialogs = $$('dialog[open]');
+    const host = openDialogs[openDialogs.length - 1] || document.body;
+    if (t.parentElement !== host) {
+      host.appendChild(t);
+    }
+    return t;
+  }
+
+  $$('dialog').forEach(dlg => {
+    dlg.addEventListener('close', syncToastHost);
+  });
+
+  window.toast = function (msg, dur = 3000) {
+    const t = syncToastHost();
     if (!t) return;
     clearTimeout(toastTimer);
     t.textContent = msg;
+    void t.offsetWidth;
     t.classList.add('show');
     toastTimer = setTimeout(() => t.classList.remove('show'), dur);
   };

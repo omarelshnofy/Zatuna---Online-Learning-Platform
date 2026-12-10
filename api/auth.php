@@ -96,6 +96,75 @@ if ($action === 'register') {
     jsonResponse(['ok' => true, 'user' => formatUserRow($user)], 201);
 }
 
+if ($action === 'social_login') {
+    $provider = strtolower(trim($input['provider'] ?? ''));
+    $fullName = trim($input['name'] ?? '');
+    $email = strtolower(trim($input['email'] ?? ''));
+    $role = $input['role'] ?? 'Student';
+
+    if (!in_array($provider, ['google', 'github'], true)) {
+        jsonResponse(['ok' => false, 'error' => 'Unsupported social login provider.'], 400);
+    }
+
+    if (!in_array($role, ['Student', 'Instructor'], true)) {
+        jsonResponse(['ok' => false, 'error' => 'Invalid role selected. Allowed roles: Student or Instructor.'], 400);
+    }
+
+    if (!$fullName || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        jsonResponse(['ok' => false, 'error' => 'Valid full name and email are required.'], 400);
+    }
+
+    $stmt = $pdo->prepare('SELECT * FROM users WHERE email = ? LIMIT 1');
+    $stmt->execute([$email]);
+    $existing = $stmt->fetch();
+
+    if ($existing) {
+        if ($existing['status'] !== 'Active') {
+            jsonResponse(['ok' => false, 'error' => 'Account is ' . strtolower($existing['status']) . '. Please contact an administrator.'], 403);
+        }
+        if ($existing['role'] === 'Manager') {
+            jsonResponse(['ok' => false, 'error' => 'Manager accounts must sign in using email and password.'], 403);
+        }
+
+        session_regenerate_id(true);
+        $_SESSION['user_id'] = (int)$existing['user_id'];
+        $_SESSION['role'] = $existing['role'];
+
+        jsonResponse([
+            'ok' => true,
+            'user' => formatUserRow($existing),
+            'isNew' => false,
+            'provider' => $provider,
+        ]);
+    }
+
+    $parts = preg_split('/\s+/', $fullName, 2);
+    $firstName = $parts[0];
+    $lastName = $parts[1] ?? '';
+
+    $randomSecret = bin2hex(random_bytes(16));
+    $hash = password_hash($randomSecret, PASSWORD_BCRYPT, ['cost' => 10]);
+
+    $insert = $pdo->prepare('INSERT INTO users (first_name, last_name, email, password, role, status) VALUES (?, ?, ?, ?, ?, "Active")');
+    $insert->execute([$firstName, $lastName, $email, $hash, $role]);
+    $newId = (int)$pdo->lastInsertId();
+
+    $fetch = $pdo->prepare('SELECT user_id, first_name, last_name, email, role, status, created_at FROM users WHERE user_id = ?');
+    $fetch->execute([$newId]);
+    $user = $fetch->fetch();
+
+    session_regenerate_id(true);
+    $_SESSION['user_id'] = $newId;
+    $_SESSION['role'] = $role;
+
+    jsonResponse([
+        'ok' => true,
+        'user' => formatUserRow($user),
+        'isNew' => true,
+        'provider' => $provider,
+    ], 201);
+}
+
 if ($action === 'logout') {
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {

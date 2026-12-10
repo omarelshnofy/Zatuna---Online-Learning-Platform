@@ -1170,18 +1170,24 @@ dialog::backdrop {
 
 .toast {
     position: fixed;
-    bottom: 20px;
+    bottom: 24px;
     left: 50%;
+    max-width: min(460px, calc(100vw - 32px));
+    width: max-content;
     transform: translate(-50%, 15px);
     opacity: 0;
     pointer-events: none;
     background: var(--text);
     color: var(--bg);
-    padding: 10px 15px;
-    border-radius: 9px;
-    font-size: 11px;
-    z-index: 30;
-    transition: .2s;
+    padding: 11px 16px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    z-index: 99999;
+    transition: opacity .2s, transform .2s;
 }
 
 .toast.show {
@@ -1757,4 +1763,145 @@ dialog::backdrop {
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+}
+
+.authAlert {
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.45;
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+}
+
+html[data-theme=dark] .authAlert {
+    background: #3b171b;
+    color: #fecaca;
+    border-color: #7f1d1d;
+}
+
+.authAlert.info {
+    background: var(--pale);
+    color: var(--darkgreen);
+    border-color: #23865340;
+}
+
+html[data-theme=dark] .authAlert.info {
+    color: var(--green);
+}
+
+.socialDialogHead {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-right: 28px;
+}
+
+.socialProviderIcon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--soft);
+    border: 1px solid var(--border);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+}
+
+.socialProviderTitleRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.socialProviderTitleRow h3 {
+    margin: 0;
+    font-size: 17px;
+    letter-spacing: -0.3px;
+}
+
+.socialSimBadge {
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--pale);
+    color: var(--green);
+}
+
+.socialAccountsList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.socialAccountItem {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--soft);
+    color: var(--text);
+    transition: 0.2s;
+}
+
+.socialAccountItem:hover:not(:disabled) {
+    border-color: var(--green);
+    background: var(--card);
+    transform: translateY(-1px);
+}
+
+.socialAccountItem:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.socialAccountAvatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--green);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.socialAccountInfo {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.socialAccountInfo b {
+    font-size: 13px;
+    line-height: 1.25;
+}
+
+.socialAccountInfo small {
+    font-size: 11px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.socialAccountArrow {
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 14px;
 }

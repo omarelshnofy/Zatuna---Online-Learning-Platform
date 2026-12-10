@@ -22,7 +22,7 @@ window.COURSES = [
     "price": 0,
     "currency": "$",
     "image": "images/courses/free-02.svg",
-    "videoUrl": "https://www.youtube.com/watch?v=PxCxlsl_Ewg",
+    "videoUrl": "https://youtube.com/playlist?list=PL4C4C8A7D06566F38&si=JOLZGQ_EWkKEzYwW",
     "description": "MIT 18.02 Multivariable Calculus covering vector and multi-variable calculus, partial derivatives, and line integrals."
   },
   {
